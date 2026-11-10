@@ -1,0 +1,272 @@
+/* シャニマスコミュ総覧 — スタイル
+   ゲームのアルバム画面の作りに合わせる：
+   ・白い面を薄紫の太めの枠で囲み、下に1段の影（押せそうな厚み）
+   ・タブは横につながった帯で、選ばれたものだけピンク
+   ・件数などのラベルは濃い藤色の台形
+   構成: 1.色と書体  2.全体  3.見出し  4.絞り込み欄  5.ドロップダウン  6.一覧  7.ページ下部  8.スマホ */
+
+/* ===== 1. 色と書体 ===================================================== */
+:root {
+  --paper: #fbfafd;
+  --stripe: rgba(196, 186, 214, .13);           /* 背景の斜めストライプ */
+  --panel: #ffffff;
+  --ink: #4b4155;                                /* 文字：ゲームの紫がかった焦げ茶 */
+  --muted: #8d8398;
+  --frame: #cbc3d6;                              /* 枠 */
+  --frame-dk: #b3a9c0;                           /* 枠の下の厚み */
+  --mauve: #8e8299;                              /* 画像の枠 */
+  --plate: #5d5266;                              /* 「解放数」のような台形ラベル */
+  --btn: linear-gradient(#ffffff, #ebe7f1);      /* ふつうのボタン */
+  --pink: #e5418b;
+  --pink-btn: linear-gradient(#f766aa, #e23a85); /* 選ばれたタブ */
+  --pink-edge: #c92a72;
+  --k-produce: #d13f63; --k-support: #13857f; --k-event: #b97a12; --k-scenario: #6a6c86;
+  --f: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1d1a23; --stripe: rgba(120, 108, 140, .10); --panel: #282330; --ink: #ece8f1; --muted: #a9a1b4;
+    --frame: #4a4256; --frame-dk: #3a3344; --mauve: #6f6380; --plate: #4a4056;
+    --btn: linear-gradient(#332d3c, #2a2532);
+    --k-produce: #c94a68; --k-support: #1f8f88; --k-event: #b07a22; --k-scenario: #6a6c86;
+    color-scheme: dark;
+  }
+}
+
+/* ===== 2. 全体 ========================================================= */
+* { box-sizing: border-box; }
+body {
+  background: var(--paper) repeating-linear-gradient(-45deg, var(--stripe) 0 22px, transparent 22px 44px) fixed;
+  color: var(--ink); font-family: var(--f); font-weight: 500; font-size: 15px; line-height: 1.65;
+}
+.wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 0 64px; }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+.empty { padding: 48px 0; text-align: center; color: var(--muted); }
+
+/* 枠と厚み（ゲームのボタン・面の共通の作り） */
+.rail, .item, .search input, select, .chip, .dd summary, .more, .shot-hit, .ttl {
+  border: 2px solid var(--frame); box-shadow: 0 3px 0 var(--frame-dk);
+}
+
+/* ===== 3. 見出し ======================================================= */
+.masthead { max-width: 1120px; margin: 0 auto; padding: 28px 20px 18px; }
+/* 「真乃のアルバム」の札のように：左は角、右は丸く。頭に丸いしるし */
+.ttl {
+  display: inline-flex; align-items: center; gap: 12px; margin: 0 0 16px;
+  padding: 6px 40px 6px 8px; background: var(--panel); border-radius: 6px 999px 999px 6px;
+}
+.ttl::before {
+  content: ""; width: 34px; height: 34px; border-radius: 50%; flex: none;
+  background: radial-gradient(circle at 35% 30%, #fff 0 18%, transparent 19%), linear-gradient(135deg, #f78bc0, #9b7cf0);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--frame);
+}
+h1 { font-weight: 900; font-size: clamp(22px, 3.4vw, 30px); line-height: 1.2; letter-spacing: .04em; margin: 0; }
+
+/* 色見本：ユニットごとに区切って並べる。1マス＝1人。押すとそのアイドルで絞り込み */
+.palette { display: flex; flex-wrap: wrap; gap: 6px 10px; }
+.pal-unit { display: inline-flex; align-items: flex-start; border: 2px solid var(--frame); border-radius: 4px; overflow: hidden; background: var(--panel); }
+.pal { width: 30px; height: 14px; padding: 0; border: 0; background: var(--c); cursor: pointer; transition: height .12s ease; }
+.pal + .pal { box-shadow: inset 1px 0 0 rgba(255,255,255,.4); }
+.pal:hover, .pal[aria-pressed="true"] { height: 20px; }
+.pal[aria-pressed="true"] { box-shadow: inset 0 -4px 0 var(--ink); }
+.pal.via { box-shadow: inset 0 -2px 0 var(--ink); }
+/* だれかを選んでいるときは、選んでいない人の色を薄くする */
+.palette:has([aria-pressed="true"]) .pal:not([aria-pressed="true"]):not(.via) { opacity: .3; }
+
+/* ===== 4. 絞り込み欄 =================================================== */
+.rail {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5;
+  background: var(--panel); border-radius: 10px; padding: 14px 16px; display: grid; gap: 12px;
+}
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.lbl { font-size: 13px; font-weight: 700; color: var(--muted); min-width: 2.6em; }
+
+/* 検索・プルダウン */
+.search { flex: 1 1 260px; min-width: 0; position: relative; }
+.search input {
+  width: 100%; font: inherit; padding: 7px 14px 7px 36px; border-radius: 6px; box-shadow: inset 0 2px 3px rgba(75,65,85,.08);
+  background: var(--panel); color: var(--ink);
+}
+.search input::placeholder { color: var(--muted); }
+.search svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); width: 15px; height: 15px; stroke: var(--muted); fill: none; }
+select {
+  font: inherit; font-size: 14px; font-weight: 700; padding: 6px 10px; border-radius: 6px;
+  background: var(--btn); color: var(--ink); max-width: 100%; cursor: pointer;
+}
+
+/* ボタン（チップ）：白から薄紫への面、選ぶとピンク */
+.chip {
+  font: inherit; font-size: 13px; font-weight: 700; padding: 4px 12px; border-radius: 6px;
+  background: var(--btn); color: var(--ink); cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+}
+.chip:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--frame-dk); }
+.chip[aria-pressed="true"] { background: var(--pink-btn); border-color: var(--pink-edge); box-shadow: 0 3px 0 var(--pink-edge); color: #fff; }
+.chip[aria-pressed="true"] .n { color: inherit; opacity: .85; }
+.chip .sw { width: 11px; height: 11px; border-radius: 50%; background: var(--ic); box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
+.chip .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c, var(--muted)); }
+.chip[aria-pressed="true"] .dot { box-shadow: 0 0 0 1.5px #fff; }
+.chip .n { font-size: 11px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip.via { border-color: var(--pink); }   /* 選んだユニットのメンバー */
+
+/* 種別・レアは、ゲームのタブのように横につなげる */
+#kinds, #rars { gap: 0; }
+#kinds .lbl, #rars .lbl { margin-right: 8px; }
+#kinds .chip, #rars .chip { border-radius: 0; margin-left: -2px; }
+#kinds .lbl + .chip, #rars .lbl + .chip { border-radius: 6px 0 0 6px; margin-left: 0; }
+#kinds .chip:last-child, #rars .chip:last-child { border-radius: 0 6px 6px 0; }
+#kinds .chip[aria-pressed="true"], #rars .chip[aria-pressed="true"] { position: relative; z-index: 1; }
+
+/* 選択中のアイドルと「いずれか／全員」 */
+.pick {
+  display: inline-flex; align-items: center; gap: 2px; font-size: 13px; font-weight: 700; padding: 3px 4px 3px 12px; border-radius: 6px;
+  background: var(--pink-btn); color: #fff; border: 2px solid var(--pink-edge);
+}
+.pick button { font: inherit; line-height: 1; border: 0; background: none; color: inherit; opacity: .85; cursor: pointer; padding: 3px 7px; border-radius: 4px; }
+.pick button:hover { opacity: 1; background: rgba(255,255,255,.22); }
+.seg { display: inline-flex; border: 2px solid var(--frame); border-radius: 6px; overflow: hidden; }
+.seg button { font: inherit; font-size: 12px; font-weight: 700; padding: 3px 10px; border: 0; background: var(--btn); color: var(--muted); cursor: pointer; }
+.seg button + button { border-left: 2px solid var(--frame); }
+.seg button[aria-pressed="true"] { background: var(--pink-btn); color: #fff; }
+
+/* 件数：ゲームの「解放数」の台形ラベル */
+.count {
+  margin-left: auto; display: inline-flex; align-items: baseline; gap: 10px;
+  padding: 3px 14px 3px 22px; background: var(--plate); color: #fff; font-size: 12px; font-weight: 700;
+  clip-path: polygon(10px 0, 100% 0, 100% 100%, 0 100%); border-radius: 0 4px 4px 0; font-variant-numeric: tabular-nums;
+}
+.count::before { content: "表示数"; }
+.count b { font-size: 15px; }
+.reset { font: inherit; font-size: 13px; font-weight: 700; background: none; border: 0; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; padding: 4px; }
+.reset:hover { color: var(--ink); }
+
+/* ===== 5. ドロップダウン（アイドル・ユニット／区分） ================== */
+.row.has-dd { position: relative; }
+.dd { position: static; }
+.dd summary {
+  list-style: none; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700;
+  padding: 4px 12px; border-radius: 6px; background: var(--btn); color: var(--ink); user-select: none;
+}
+.dd summary::-webkit-details-marker { display: none; }
+.dd summary .v { max-width: 40ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dd summary .v.on { color: var(--pink); }
+.dd summary svg { width: 12px; height: 12px; stroke: var(--muted); fill: none; transition: transform .15s; }
+.dd[open] summary svg { transform: rotate(180deg); }
+.dd .panel {
+  position: absolute; z-index: 20; top: calc(100% + 10px); left: 0; width: min(560px, 100%);
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 14px;
+  background: var(--panel); border: 2px solid var(--frame); border-radius: 10px; box-shadow: 0 3px 0 var(--frame-dk), 0 14px 30px -12px rgba(75, 65, 85, .4);
+}
+.dd .panel.wide { width: min(780px, 100%); flex-direction: column; flex-wrap: nowrap; gap: 8px; max-height: min(60vh, 520px); overflow: auto; }
+.grp { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.glbl { flex: 0 0 100%; font-size: 12px; font-weight: 700; color: var(--muted); }
+.ddfoot { display: flex; justify-content: flex-end; gap: 12px; border-top: 2px solid var(--frame); padding-top: 8px; }
+
+/* ===== 6. 一覧 ========================================================= */
+.ledger { margin-top: 14px; }
+
+/* 月（または必読度）の区切り：台形ラベル */
+.month { display: flex; align-items: center; margin: 26px 0 10px; }
+.month h2 {
+  font-weight: 900; font-size: 16px; margin: 0; padding: 3px 26px 3px 14px; color: #fff; background: var(--plate);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); border-radius: 4px 0 0 4px;
+}
+.month span { font-size: 12px; font-weight: 700; color: var(--muted); margin-left: 8px; }
+
+/* 1件：ゲームのイベント一覧のような、枠つきの1行。左端にイメージカラーのブロック */
+.item {
+  display: grid; grid-template-columns: 4.2em 132px 1fr auto; gap: 4px 16px; align-items: center;
+  padding: 8px 16px 8px 26px; margin-bottom: 8px; background: var(--panel); border-radius: 6px; position: relative; overflow: hidden;
+}
+.item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--band); box-shadow: inset -2px 0 0 var(--frame); }
+.item .d { font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.item .card { min-width: 0; }
+
+/* 画像（スプライトの一部を背景として表示）：ゲームのバナーのように濃い枠 */
+.th { display: block; width: 132px; max-width: 100%; aspect-ratio: 16 / 9; border-radius: 3px; background-color: var(--paper); background-repeat: no-repeat;
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--mauve); }
+.th.none { box-shadow: 0 0 0 2px var(--frame); }
+
+/* 登場アイドルのタグ：名前の下にその子の色の線 */
+.tgs { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 1px; }
+.tg { font: inherit; font-size: 13px; font-weight: 700; padding: 0 1px 2px; border: 0; background: none; color: var(--ink); cursor: pointer;
+  background-image: var(--ic); background-size: 100% 3px; background-repeat: no-repeat; background-position: 0 100%; }
+.tg:hover, .tg.on { background-size: 100% 6px; }
+.tg.unit { font-weight: 500; color: var(--muted); }
+/* ユニットはロゴで出す */
+.tg:has(.logo) { background-image: none; padding: 0; margin: 1px 0 2px; }
+.tg:has(.logo).on { outline: 2px solid var(--pink); outline-offset: 3px; border-radius: 4px; }
+.tg .logo { display: block; width: auto; }
+.chip.uchip { width: 148px; height: 54px; justify-content: center; padding: 3px 8px; }
+.chip.uchip .logo { display: block; width: auto; max-width: 132px; max-height: 44px; }
+.chip.uchip[aria-pressed="true"] { background: var(--panel); border-color: var(--pink); box-shadow: 0 3px 0 var(--pink-edge); }
+
+/* カード名・区分 */
+.item .card .nm { font-size: 16px; font-weight: 700; }
+.item .card .nm::before { content: "【"; color: var(--muted); }
+.item .card .nm::after { content: "】"; color: var(--muted); }
+.card .sub2 { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 3px; }
+.coll { font-size: 11.5px; font-weight: 700; color: var(--muted); border: 1.5px solid var(--frame); padding: 0 8px; border-radius: 4px; white-space: nowrap; }
+
+/* 右端：必読度 | レア | 種別 を固定幅の列に */
+.tags { display: grid; grid-template-columns: 5.6em 3em 9.4em; gap: 6px; align-items: center; justify-items: center; font-size: 12px; }
+.must { letter-spacing: 1px; color: var(--pink); white-space: nowrap; }
+.must i { font-style: normal; color: var(--frame); }
+.rar { font-weight: 900; color: var(--ink); }
+/* 種別：色の札に白い文字 */
+.kind { padding: 1px 12px; border-radius: 999px; color: #fff; background: var(--c); font-weight: 700; white-space: nowrap; }
+
+.more {
+  display: block; margin: 24px auto 0; font: inherit; font-weight: 700; padding: 8px 28px; border-radius: 6px;
+  background: var(--btn); color: var(--ink); cursor: pointer;
+}
+.more:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--frame-dk); }
+
+/* ===== 7. ページ下部 =================================================== */
+footer { margin-top: 48px; font-size: 12px; color: var(--muted); max-width: 80ch; }
+footer a { color: var(--ink); }
+.stamp { display: block; margin-bottom: 4px; color: var(--ink); }
+footer .contact { display: block; margin-top: 6px; }
+
+/* ===== 7b. スクショで探す ============================================== */
+.shot { border: 2px dashed var(--frame); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; }
+.shot.over { border-color: var(--pink); }
+.shot-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.shot-head p { margin: 0; font-size: 13px; color: var(--muted); }
+.shot-file { justify-self: start; cursor: pointer; }
+#shotPreview { max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border-radius: 3px; }
+.shot-result { font-size: 13px; display: grid; gap: 8px; }
+.shot-hit { font: inherit; text-align: left; display: flex; gap: 10px; align-items: baseline; padding: 6px 14px; border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.shot-hit:hover { border-color: var(--pink); }
+.shot-hit b { min-width: 3em; color: var(--pink); }
+.shot-hit small { color: var(--muted); }
+
+/* ===== 8. スマホ ======================================================= */
+@media (max-width: 720px) {
+  .masthead { padding: 18px 12px 12px; }
+  .ttl { padding-right: 28px; margin-bottom: 12px; }
+  .ttl::before { width: 28px; height: 28px; }
+  .palette { gap: 5px 6px; }
+  .pal { width: 22px; height: 12px; }
+  .pal:hover, .pal[aria-pressed="true"] { height: 16px; }
+  .wrap { padding-inline: 10px; }
+  .rail { position: static; }   /* 絞り込み欄が画面を覆わないように固定しない */
+  .chip { font-size: 12px; padding: 4px 9px; }
+  .count { margin-left: 0; }
+  /* 種別は折り返すので、スマホではつなげずに並べる */
+  #kinds { gap: 6px; }
+  #kinds .chip, #kinds .lbl + .chip, #kinds .chip:last-child { border-radius: 6px; margin-left: 0; }
+
+  /* 1件：画像を左に、日付・本文・バッジを右に縦に並べる */
+  .item { grid-template-columns: 104px 1fr; gap: 2px 12px; align-items: start; padding: 10px 10px 10px 20px; }
+  .item::before { width: 8px; }
+  .th { width: 104px; }
+  .item .th { grid-column: 1; grid-row: 1 / span 3; margin-top: 2px; }
+  .item .d { grid-column: 2; grid-row: 1; font-size: 12px; }
+  .item .card { grid-column: 2 / -1; grid-row: 2; }
+  .item .tags { grid-column: 2 / -1; grid-row: 3; justify-self: start; margin-top: 4px; font-size: 11px; grid-template-columns: auto auto auto; justify-items: start; }
+  .item .tags > :empty { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dd summary svg, .pal { transition: none; }
+}
