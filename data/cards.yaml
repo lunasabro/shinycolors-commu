@@ -1,3 +1,70 @@
+- id: s:大崎甘奈:2026-12-25:貴方の隣に在る幸せ
+  kind: サポートアイドル
+  rarity: SSR
+  name: 貴方の隣に在る幸せ
+  date: '2026-12-25'
+  tags:
+  - 大崎甘奈
+  coll:
+  - 誕生日限定
+- id: s:大崎甜花:2026-12-25:ALC.甜%
+  kind: サポートアイドル
+  rarity: SSR
+  name: ALC.甜%
+  date: '2026-12-25'
+  tags:
+  - 大崎甜花
+  coll:
+  - 誕生日限定
+- id: s:八宮めぐる:2026-12-23:これが「　」の選択！
+  kind: サポートアイドル
+  rarity: SSR
+  name: これが「　」の選択！
+  date: '2026-12-23'
+  tags:
+  - 八宮めぐる
+- id: s:園田智代子:2026-12-20:Still blue
+  kind: サポートアイドル
+  rarity: SSR
+  name: Still blue
+  date: '2026-12-20'
+  tags:
+  - 園田智代子
+- id: s:和泉愛依:2026-12-19:Still blue
+  kind: サポートアイドル
+  rarity: SSR
+  name: Still blue
+  date: '2026-12-19'
+  tags:
+  - 和泉愛依
+- id: p:市川雛菜:2026-12-17:who are u?
+  kind: プロデュースアイドル
+  rarity: SSR
+  name: who are u?
+  date: '2026-12-17'
+  tags:
+  - 市川雛菜
+  coll:
+  - キャスティングコレクション
+  link: https://imassc.gamedbs.jp/chara/show/23/1475
+- id: p:櫻木真乃:2026-12-17:ひめやかに、夜を纏う
+  kind: プロデュースアイドル
+  rarity: SSR
+  name: ひめやかに、夜を纏う
+  date: '2026-12-17'
+  tags:
+  - 櫻木真乃
+  coll:
+  - キャスティングコレクション
+  link: https://imassc.gamedbs.jp/chara/show/1/1476
+- id: s:市川雛菜:2026-12-17:Happy♡place
+  kind: サポートアイドル
+  rarity: SR
+  name: Happy♡place
+  date: '2026-12-17'
+  tags:
+  - 市川雛菜
+  link: https://imassc.gamedbs.jp/chara/show/23/1477
 - id: p:月岡恋鐘:2026-12-08:３秒後は笑顔で
   kind: プロデュースアイドル
   rarity: SSR
@@ -7,6 +74,7 @@
   - 月岡恋鐘
   coll:
   - トワイライツコレクション
+  link: https://imassc.gamedbs.jp/chara/show/4/1467
 - id: s:大崎甜花:2026-12-08:想定外のラッキーデー
   kind: サポートアイドル
   rarity: SSR
@@ -14,6 +82,7 @@
   date: '2026-12-08'
   tags:
   - 大崎甜花
+  link: https://imassc.gamedbs.jp/chara/show/15/1469
 - id: s:樋口円香:2026-12-08:透ク
   kind: サポートアイドル
   rarity: SSR
@@ -23,6 +92,7 @@
   - 樋口円香
   coll:
   - プレリュードコレクション
+  link: https://imassc.gamedbs.jp/chara/show/21/1468
 - id: s:郁田はるき:2026-12-08:一枚の思い出
   kind: サポートアイドル
   rarity: SSR
@@ -32,6 +102,7 @@
   - 郁田はるき
   coll:
   - トワイライツコレクション
+  link: https://imassc.gamedbs.jp/chara/show/28/1466
 - id: s:黛冬優子:2026-12-04:原点回帰行
   kind: サポートアイドル
   rarity: SSR
@@ -41,6 +112,7 @@
   - 黛冬優子
   coll:
   - 誕生日限定
+  link: https://imassc.gamedbs.jp/chara/show/18/1465
 - id: p:杜野凛世:2026-11-27:しるしひとつ
   kind: プロデュースアイドル
   rarity: SSR
