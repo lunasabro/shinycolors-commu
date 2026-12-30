@@ -25,6 +25,14 @@ PR の本文が更新レポートになっている。
 | 画像を取得できる見込みがないカード／警告 | 画像の取得に失敗したカードは次回また試す |
 | エピソード増分取得 | 追加した話数がおかしくないか。「各話が見つからないページ」と 429 による中断の有無も見る |
 
+フォールバックモードの PR では、次の項目も確認する。
+
+| 項目 | 確認と対応 |
+|---|---|
+| コミュの有無を確認してください（サポート） | BRILLI@NT にはコミュ数がないので、ゲーム内か wiki で確認する。コミュがなければ下の「BRILLI@NT フォールバック」の手順で外す |
+| 詳細ページを読めず追加しなかったカード | 次回また試す |
+| 除外リスト（コミュなし）によりスキップ | 通常は対応不要 |
+
 `data.json` の差分は1行なので、中身は `data/` の差分とレポートで確認する。
 
 GitHub の仕様で、Actions が作った PR では `CI` が自動で動かない。テストは `Weekly update` の中で PR を作る前に実行している。
@@ -44,6 +52,38 @@ Actions → Weekly update → Run workflow（ブランチは `main`。ほかの�
 - `window_days`: 登録済みカードの最新実装日から何日前までを追加対象にするか（既定 30、`all` で全期間）。
 - `fetch_episodes`: 各話タイトルを取得する最大ページ数（既定 15、`0` で取得しない）。定期実行も 15。
 
+## BRILLI@NT フォールバック
+
+`Weekly update` は `--allow-wiki-fail` を付けて動く。wikiwiki.jp を取得できなくても失敗にせず、BRILLI@NT とシャニマスギャラリーの情報で更新する。レポートに「BRILLI@NT フォールバックモード」と出る。BRILLI@NT やシャニマスギャラリーの取得に失敗した場合は、これまでどおり止まる。
+
+| 処理 | フォールバックでの動き |
+|---|---|
+| 新しいカード | BRILLI@NT の詳細ページから追加する |
+| コミュ数の判定 | しない。`excluded_cards.yaml` にあるカードは追加しない |
+| 区分 | 空のカードだけ BRILLI@NT のタグで補う |
+| イベント画像 | 前回の `data.json` の画像を引き継ぐ |
+| 新規イベント候補・未反映ピックアップ・各話タイトル | 調べない・取得しない |
+
+手元で同じ動きにするには `python -m pipeline.run_update --allow-wiki-fail` を使う。
+
+フォールバックが何週も続くときは、wiki を取得できる環境（手元の PC など）で通常の更新を実行して PR を出す。
+
+### コミュのないカードの除外：`data/excluded_cards.yaml`
+
+コミュ数が 0 のサポートカードの一覧。wiki を取得できた回に更新され、コミュ数が 1 以上になったカードは外れる。フォールバックではこの一覧を見て追加を避けるので、`data/` と一緒にコミットする。
+
+フォールバックで追加されたカードにコミュがないと分かったら、`data/cards.yaml` から削除し、次の形で追記する。追記しないと次の更新でまた追加される。
+
+```yaml
+- kind: サポートアイドル
+  idol: <アイドル名>
+  name: <カード名>
+  date: '2026-12-24'
+  reason: no_commu
+```
+
+その後、[手動の追記](#手動の追記キュレーション)の手順で `data.json` を作り直す。
+
 ## 各話タイトル（エピソード一覧）：`data/episodes.yaml`
 
 行の ID ごとに、取得元と各話を持つ。`data.json` に取り込まれ、サイトの「収録コミュ」の表示と話タイトル検索に使う。
@@ -58,7 +98,10 @@ python -m pipeline.fetch_episodes --ids "<id>" --refresh    # 指定した行を
 
 - `run_update` の `--fetch-episodes` は既定が 0（取得しない）。`--offline` では取得しない。間隔は `--episodes-delay`（`fetch_episodes` では `--delay`）。
 - `fetch_episodes` だけを実行した場合は `data.json` が変わらないので、後述の手順で作り直す。
-- 取得に失敗したページと各話が 0 件のページは保存せず、次回また試す。これらも上限の件数に数えるので、毎回同じページが残って先へ進まないときは、上限を増やすか `--ids` で別の行を指定する。
+- 取得に失敗したページと各話が 0 件のページは `episodes.yaml` に保存しない。これらも上限の件数に数える。
+- 404 と各話 0 件は `data/episodes_state.yaml` に記録し、確認した日から 30 日間は取得しない（レポートの「再試行待ち」）。そのほかの失敗は次回また試す。ファイルは該当が出たときに作られる。
+- 待たずに取り直すときは `python -m pipeline.fetch_episodes --ids "<id>" --refresh`。期間は `fetch_episodes` の `--retry-after-days` で変えられる（`run_update` は 30 日固定）。
+- 一覧ページを読めなかった回の 404 は、URL の組み立て違いの可能性があるので記録しない。
 
 ## 手動の追記（キュレーション）
 
@@ -143,7 +186,7 @@ python -m pipeline.run_update --offline --dry-run                           # �
 
 | 症状 | 対応 |
 |---|---|
-| `取得に失敗しました` | 時間をおいて再実行する。Actions でだけ続くなら、サイト側が Actions からのアクセスを拒んでいる可能性がある。ローカルで更新して PR を出す |
+| `取得に失敗しました` | 時間をおいて再実行する。Actions でだけ続くなら、サイト側が Actions からのアクセスを拒んでいる可能性がある。ローカルで更新して PR を出す（wiki だけの失敗は「BRILLI@NT フォールバック」になり、止まらない） |
 | `〜のカードが少なすぎます` | サイトの構造変更か障害。ページを確認し、構造が変わっていれば `pipeline/fetch_sources.py` を直す |
 | `行数が急減しています` | `data.json` は書き換わらない。原因を確認し、意図した削除ならローカルで `--allow-row-drop` を付ける |
 | `対応する行がない id です` | `curation.yaml` のキーを、今の `id` に合わせる |
@@ -152,6 +195,18 @@ python -m pipeline.run_update --offline --dry-run                           # �
 | 定期実行が止まった | 公開リポジトリは、60日間動きがないと定期実行が無効になる。Actions の画面で有効にする |
 
 公開後に問題が見つかったら、マージコミットを revert する。
+
+## 使われていない画像の調査：`pipeline/audit_sprites.py`
+
+`sprites/registry.json` の画像のうち、`cards.yaml`・`scenarios.yaml`・`curation.yaml` の `link` / `image_url` から参照されていないものを調べる。週次更新では実行されない。
+
+```sh
+python -m pipeline.audit_sprites                              # 使用状況を報告するだけ
+python -m pipeline.audit_sprites --prune-registry --dry-run   # 削除される件数を確認
+python -m pipeline.audit_sprites --prune-registry             # 未使用の URL を registry.json から削除
+```
+
+シート画像（`sprites/sheets/*.webp`）は書き換えないので、ファイルサイズは減らない。削除した後は `python -m pipeline.validate` を通す。
 
 ## コミュ本文の追加（「スクショで探す」用）
 
@@ -207,6 +262,11 @@ python -m matcher.ingest delete --parent-id "<id>" --ep ep01           # --ep �
 
 確定した分は、すぐに検索に出る。記録中のセッションは、コミュが終わるか停止するまで確定・破棄できない。
 
+### 登録済みの修正とフィードバック学習
+
+- 「登録済み一覧」タブでキーワード（台詞・話者・話タイトル・ID）やカードで絞り込み、「編集」で話番号・話タイトル・話者・台詞を直す。「削除」は元に戻せない。
+- 「検索」タブで画像を使って検索し、正しい候補の「この話の正解として登録」を押すと、その画像と読み取った台詞・話者がその話に追加される。1 回の検索で登録できる候補は 1 つ。
+
 **コマンドから**
 
 ```sh
@@ -218,19 +278,21 @@ python -m matcher.watch --fullscreen --interval 0.4       # 画面全体を撮�
 ほかの引数は `--window`（ウィンドウ名の一部。既定は `シャイニーカラーズ`）、`--ocr`、`--db`、`--no-check-commu`。コマンドで保存した未分類も、Web UI の「自動収集」タブで確定する。
 
 - コミュ以外の画面がしばらく続くと、そこでセッションを区切る（既定は連続 8 フレーム）。
-- OCR でコミュ冒頭の話タイトルを読めて、`data/episodes.yaml` の 1 件に絞れたときは、そのセッションを自動で確定する。同梱の RapidOCR モデルは中国語・英語向けなので、日本語のタイトルは読めないことがあり、その場合は未分類のまま残る。
+- OCR でコミュ冒頭の話タイトルを読めて、`data/episodes.yaml` の 1 件に絞れたときは、そのセッションを自動で確定する。読めなければ未分類のまま残る。日本語は `winocr` を使う（同梱の RapidOCR モデルは中国語・英語向け）。
 
 ### 検索
 
 ```sh
-python -m matcher.server                      # --port 8765 --db <path> --ocr auto|rapidocr|tesseract|null
+python -m matcher.server                      # --port 8765 --db <path> --ocr auto|winocr|rapidocr|tesseract|null
+python -m matcher.server --ocr winocr         # Windows 標準の日本語 OCR を指定
 python -m matcher.search screenshot.png --top 5
 python -m matcher.search --text "台詞" --speaker 真乃
 ```
 
 - `--text` と `--speaker` は OCR の結果より優先する。
 - サーバーには認証がない。`--host` は既定の `127.0.0.1` のままにする。
-- OCR は `rapidocr-onnxruntime`、なければ `scripts/ocr`（`npm install` が必要）を使う。どちらもなければ、画像の特徴と手で入力した文字だけで探す。
+- `--ocr auto`（既定）は、`winocr`、`rapidocr-onnxruntime`、`scripts/ocr`（`npm install` が必要）の順に使えるものを選ぶ。どれもなければ、画像の特徴と手で入力した文字だけで探す。
+- `winocr` は Windows 10/11 専用で、追加パッケージは不要。日本語の OCR 機能が入っていない場合は使えない（Windows の「言語と地域」で日本語の言語機能を追加する）。`--ocr winocr` を指定して使えないときは、警告を出して OCR なしで動く。`matcher.watch` でも同じ指定ができる。
 
 ## サイトの見た目を直したとき
 
