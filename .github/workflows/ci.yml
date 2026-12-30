@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # テストの一部（索引のハッシュ照合）が node を使う
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Validate data
+        run: python -m pipeline.validate
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      # node --check は1回に1ファイルしか調べないので、ループで回す
+      - name: Check JavaScript syntax
+        run: |
+          for file in assets/app.js assets/shot-search.js extension/background.js extension/offscreen.js; do
+            node --check "$file"
+          done

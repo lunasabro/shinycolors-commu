@@ -25,7 +25,9 @@
   let index = null;
   async function loadIndex() {
     if (index) return index;
-    const j = await (await fetch("commu_index.json", { cache: "no-store" })).json();
+    const r = await fetch("commu_index.json", { cache: "no-store" });
+    if (!r.ok) throw new Error(`commu_index.json を取得できません（HTTP ${r.status}）`);
+    const j = await r.json();
     const mask = (1 << j.bits) - 1;
     const grams = (text) => {
       const t = norm(text), out = new Set();
@@ -43,15 +45,22 @@
   async function match(text) {
     const { grams, entries } = await loadIndex();
     const lines = text.split(/\n+/).map(grams).filter((g) => g.size >= 5);
-    const hits = entries.map((e) => {
+    const search = (queries) => entries.map((e) => {
       let best = 0;
-      for (const q of lines) {
+      for (const q of queries) {
         let n = 0;
         q.forEach((g) => { if (e.set.has(g)) n++; });
-        best = Math.max(best, n / q.size);
+        // 断片が5つ未満の短い台詞は、偶然の一致が多いので、全部そろったときだけ当たりにする
+        if (q.size >= 5 || n === q.size) best = Math.max(best, n / q.size);
       }
       return { key: e.key, title: e.title, choice: e.choice, score: best };
     }).filter((h) => h.score >= MIN_SCORE).sort((a, b) => b.score - a.score);
+    let hits = search(lines);
+    // 短い台詞が複数の行に分かれると行ごとでは当たらないので、全行をつなげて照らし合わせ直す（norm が改行を落とす）
+    if (!hits.length) {
+      const all = grams(text);
+      if (all.size >= 3) hits = search([all]);
+    }
     // 同じコミュ（共通部分と選択肢ごとの続き）は、いちばん合ったもの1つにまとめる
     const seen = new Set();
     // いちばん合ったものより大きく下回る候補（言い回しがたまたま似ているだけ）は出さない
@@ -97,12 +106,25 @@
 
   /* ===== 3. 文字の読み取り ============================================= */
 
-  let worker = null;
-  async function ocr(canvas) {
-    if (!worker) {
-      if (!window.Tesseract) await new Promise((ok, ng) => { const s = document.createElement("script"); s.src = TESS; s.onload = ok; s.onerror = ng; document.head.append(s); });
-      worker = await Tesseract.createWorker("jpn", 1, { langPath: LANG, gzip: true });
+  let workerPromise = null; // 読み取りの準備は1回だけ。失敗したら捨てて、次の回にやり直す
+  function getWorker() {
+    if (!workerPromise) {
+      workerPromise = (async () => {
+        if (!window.Tesseract) {
+          await new Promise((ok, ng) => {
+            const s = document.createElement("script");
+            s.src = TESS; s.onload = ok;
+            s.onerror = () => { s.remove(); ng(new Error("tesseract.js を読み込めません")); };
+            document.head.append(s);
+          });
+        }
+        return Tesseract.createWorker("jpn", 1, { langPath: LANG, gzip: true });
+      })().catch((e) => { workerPromise = null; throw e; });
     }
+    return workerPromise;
+  }
+  async function ocr(canvas) {
+    const worker = await getWorker();
     return (await worker.recognize(canvas)).data.text;
   }
 
@@ -110,6 +132,7 @@
 
   const box = $("shot");
   let image = null, sel = null, drag = null;
+  let runId = 0, imageId = 0; // いちばん新しい読み取り・画像の番号。古い結果は画面に出さない
 
   function status(html) { $("shotResult").innerHTML = html; }
   function drawPreview() {
@@ -135,22 +158,41 @@
     }).join(""));
   }
   async function run() {
+    const id = ++runId;
+    let text;
     try {
       status("文字を読み取っています…（初回は読み取りの準備に少し時間がかかります）");
-      const text = await ocr(crop(image, sel));
-      status("照らし合わせています…");
-      showHits(await match(text), text);
+      text = await ocr(crop(image, sel));
     } catch (e) {
-      status("読み取りに失敗しました。通信状態を確かめて、もう一度試してください。");
+      console.error(e);
+      if (id === runId) status("読み取りに失敗しました。通信状態を確かめて、もう一度試してください。");
+      return;
+    }
+    if (id !== runId) return;
+    try {
+      status("照らし合わせています…");
+      const res = await match(text);
+      if (id === runId) showHits(res, text);
+    } catch (e) {
+      console.error(e);
+      if (id === runId) status("台詞の索引（commu_index.json）を読み込めませんでした。ページを再読み込みして、もう一度試してください。");
     }
   }
   function useImage(blob) {
+    const id = ++imageId;
+    runId++; // 前の画像の読み取り結果は捨てる
     const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(img.src);
+      if (id === imageId) status("画像を開けませんでした。PNG や JPEG などの画像を選んでください。");
+    };
     img.onload = () => {
+      URL.revokeObjectURL(img.src);
+      if (id !== imageId) return;
+      drag = null;
       image = document.createElement("canvas");
       image.width = img.width; image.height = img.height;
       image.getContext("2d").drawImage(img, 0, 0);
-      URL.revokeObjectURL(img.src);
       const game = findGame(image);
       sel = game ? { x: game.x + game.w * TEXTBOX.x, y: game.y + game.h * TEXTBOX.y, w: game.w * TEXTBOX.w, h: game.h * TEXTBOX.h }
                  : { x: 0, y: 0, w: image.width, h: image.height };
@@ -161,9 +203,17 @@
     img.src = URL.createObjectURL(blob);
   }
 
-  $("shotOpen").addEventListener("click", () => { box.hidden = !box.hidden; });
-  $("shotClose").addEventListener("click", () => { box.hidden = true; });
-  $("shotFile").addEventListener("change", (e) => { if (e.target.files[0]) useImage(e.target.files[0]); });
+  function setOpen(open) {
+    box.hidden = !open;
+    $("shotOpen").setAttribute("aria-expanded", String(open));
+  }
+  $("shotOpen").addEventListener("click", () => setOpen(box.hidden));
+  $("shotClose").addEventListener("click", () => setOpen(false));
+  $("shotFile").addEventListener("change", (e) => {
+    const f = e.target.files[0];
+    e.target.value = ""; // 同じファイルを選び直しても change が起きるように
+    if (f) useImage(f);
+  });
   box.addEventListener("dragover", (e) => { e.preventDefault(); box.classList.add("over"); });
   box.addEventListener("dragleave", () => box.classList.remove("over"));
   box.addEventListener("drop", (e) => { e.preventDefault(); box.classList.remove("over"); const f = e.dataTransfer.files[0]; if (f) useImage(f); });
@@ -174,17 +224,44 @@
   });
   // プレビューの上でドラッグすると、読み取る範囲を選び直せる
   const pv = $("shotPreview");
-  const at = (e) => { const r = pv.getBoundingClientRect(), s = image.width / r.width; return { x: (e.clientX - r.left) * s, y: (e.clientY - r.top) * s }; };
-  pv.addEventListener("pointerdown", (e) => { if (!image) return; drag = at(e); pv.setPointerCapture(e.pointerId); });
-  pv.addEventListener("pointermove", (e) => {
-    if (!drag) return;
-    const p = at(e);
-    sel = { x: Math.min(drag.x, p.x), y: Math.min(drag.y, p.y), w: Math.abs(p.x - drag.x), h: Math.abs(p.y - drag.y) };
+  const DRAG_MIN = 5; // 画面上でこれより小さい動きはクリックとみなす（px）
+  const clamp = (v, max) => Math.min(max, Math.max(0, v));
+  const at = (e) => {
+    const r = pv.getBoundingClientRect(), s = image.width / r.width;
+    return { x: clamp((e.clientX - r.left) * s, image.width), y: clamp((e.clientY - r.top) * s, image.height) };
+  };
+  function move(e) {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.cx, e.clientY - drag.cy) < DRAG_MIN) return;
+    drag.moved = true;
+    const p = at(e), a = drag.start;
+    sel = { x: Math.min(a.x, p.x), y: Math.min(a.y, p.y), w: Math.abs(p.x - a.x), h: Math.abs(p.y - a.y) };
     drawPreview();
+  }
+  // 範囲を選び直さずに終わるときは、元の範囲に戻す
+  function restore(prev) { sel = prev; drawPreview(); }
+  pv.addEventListener("pointerdown", (e) => {
+    if (!image || drag || e.button !== 0) return;
+    drag = { pointerId: e.pointerId, cx: e.clientX, cy: e.clientY, start: at(e), prev: sel, moved: false };
+    pv.setPointerCapture(e.pointerId);
   });
-  pv.addEventListener("pointerup", () => { if (drag && sel.w > 20 && sel.h > 10) run(); drag = null; });
+  pv.addEventListener("pointermove", move);
+  pv.addEventListener("pointerup", (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    move(e);
+    const { moved, prev } = drag;
+    drag = null;
+    if (!moved) return;
+    if (sel.w > 20 && sel.h > 10) run(); else restore(prev);
+  });
+  pv.addEventListener("pointercancel", (e) => {
+    if (!drag || e.pointerId !== drag.pointerId) return;
+    const { prev } = drag;
+    drag = null;
+    restore(prev);
+  });
   $("shotResult").addEventListener("click", (e) => {
     const b = e.target.closest(".shot-hit");
-    if (b) { box.hidden = true; window.commuSite.focus(b.dataset.key); }
+    if (b && window.commuSite.focus(b.dataset.key)) setOpen(false);
   });
 })();

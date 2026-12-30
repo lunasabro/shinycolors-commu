@@ -22,12 +22,20 @@ const R = {
 // 読み取りの準備（辞書の読み込み）は数秒かかるので、記録を始めた時点で先に済ませておく。
 // そうしないと、コミュの始まりに少しだけ出るタイトルの帯を準備中に見逃す
 const url = (p) => chrome.runtime.getURL(p);
-const worker = Tesseract.createWorker("jpn", 1, {
-  workerPath: url("lib/worker.min.js"), corePath: url("lib/core"), langPath: url("lib/lang"),
-  workerBlobURL: false, gzip: true, cacheMethod: "none",
-});
+let worker = null;
+function getWorker() {
+  if (!worker) {
+    worker = Tesseract.createWorker("jpn", 1, {
+      workerPath: url("lib/worker.min.js"), corePath: url("lib/core"), langPath: url("lib/lang"),
+      workerBlobURL: false, gzip: true, cacheMethod: "none",
+    });
+    worker.catch(() => { worker = null; }); // 準備に失敗したら、次に読むときにやり直す
+  }
+  return worker;
+}
+getWorker().catch(() => {});
 async function ocr(canvas) {
-  const t = (await (await worker).recognize(canvas)).data.text;
+  const t = (await (await getWorker()).recognize(canvas)).data.text;
   // 枠の線や飾りを文字と読んだ、端のゴミ（| や記号）を落とす
   const tidy = (s) => s.replace(/^[^\p{L}\p{N}「『（(【…―]+/u, "").replace(/[^\p{L}\p{N}」』）)!?！？…ー〜～♪っ]+$/u, "");
   return t.replace(/[ 　]+/g, "").split("\n").map(tidy).filter(Boolean);
@@ -36,7 +44,7 @@ async function ocr(canvas) {
 /* ===== 画像の扱い ===== */
 
 function load(dataUrl) {
-  return new Promise((ok) => {
+  return new Promise((ok, ng) => {
     const img = new Image();
     img.onload = () => {
       const c = document.createElement("canvas");
@@ -44,6 +52,7 @@ function load(dataUrl) {
       c.getContext("2d", { willReadFrequently: true }).drawImage(img, 0, 0);
       ok(c);
     };
+    img.onerror = () => ng(new Error("画面の画像を読み込めませんでした"));
     img.src = dataUrl;
   });
 }
@@ -170,6 +179,13 @@ async function readContext(cv, out) {
   }
 }
 
+// 記録を始めるときに、前回の読み取りの状態をすべて捨てる
+let resetPending = false; // 読み取り中に reset が来たら、その読み取りが終わってから初期化する
+function reset() {
+  game = null; frames = 0; inCommu = 0; away = 0; page = ""; resetPending = false;
+  for (const k in seen) delete seen[k];
+}
+
 async function frame(dataUrl, debug) {
   if (busy) return { status: "読み取り中" };
   busy = true;
@@ -237,11 +253,12 @@ async function frame(dataUrl, debug) {
     return out;
   } finally {
     busy = false;
+    if (resetPending) reset();
   }
 }
 
 chrome.runtime.onMessage.addListener((m, _s, reply) => {
   if (m.to !== "offscreen") return;
-  if (m.type === "reset") { game = null; for (const k in seen) delete seen[k]; reply({}); return; }
+  if (m.type === "reset") { if (busy) resetPending = true; else reset(); reply({}); return; }
   if (m.type === "frame") { frame(m.dataUrl, m.debug).then(reply, (e) => reply({ status: "エラー: " + e.message })); return true; }
 });

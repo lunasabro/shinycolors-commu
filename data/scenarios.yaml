@@ -1,0 +1,1735 @@
+- id: ev:七草にちか:2026-10-30:果てにふれるのなら
+  kind: イベントシナリオ
+  name: 果てにふれるのなら
+  date: '2026-10-30'
+  tags:
+  - 七草にちか
+  - 緋田美琴
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/nichika/iranai.html
+- id: sc:ノクチル:2026-10-30:A.X.E.8.
+  kind: プロデュースシナリオ
+  name: A.X.E.8.
+  date: '2026-10-30'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/hinana/solloquy.html
+- id: ev:アンティーカ:2026-09-29:もしも、アンティーカじゃなかったら
+  kind: イベントシナリオ
+  name: もしも、アンティーカじゃなかったら
+  date: '2026-09-29'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/kogane/re-parallel.html
+- id: sc:放課後クライマックスガールズ:2026-09-29:A.X.E.8.
+  kind: プロデュースシナリオ
+  name: A.X.E.8.
+  date: '2026-09-29'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/kaho/heavy-heavy-rain.html
+- id: sc:イルミネーションスターズ:2026-09-07:A.X.E.8.
+  kind: プロデュースシナリオ
+  name: A.X.E.8.
+  date: '2026-09-07'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/hiori/bunkei.html
+- id: ev:ノクチル:2026-08-28:いつか風が止むその日まで
+  kind: イベントシナリオ
+  name: いつか風が止むその日まで
+  date: '2026-08-28'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/koito/nandemonainatsu.html
+- id: sc:アルストロメリア:2026-08-28:A.X.E.8.
+  kind: プロデュースシナリオ
+  name: A.X.E.8.
+  date: '2026-08-28'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/chiyuki/grow-to-glow.html
+- id: ev:ストレイライト:2026-07-30:with open()
+  kind: イベントシナリオ
+  name: with open()
+  date: '2026-07-30'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/fuyuko/%E8%BF%91%E3%81%A5%E3%81%91%E3%81%B0%E9%81%A0%E3%81%96%E3%81%8B%E3%82%8B.html
+- id: ev:櫻木真乃:2026-06-29:iの栖
+  kind: イベントシナリオ
+  name: iの栖
+  date: '2026-06-29'
+  tags:
+  - 櫻木真乃
+  - 白瀬咲耶
+  - 三峰結華
+  - 西城樹里
+  - 大崎甘奈
+  - 芹沢あさひ
+  - 樋口円香
+  image_url: https://brilliant.avalon-studio.work/lantica/yuika/mem%E2%88%9Ery.html
+- id: ev:イルミネーションスターズ:2026-05-30:同じで違う屋根の下
+  kind: イベントシナリオ
+  name: 同じで違う屋根の下
+  date: '2026-05-30'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/hiori/%E5%9B%B2%E3%82%80%E5%AE%9F%E3%82%8A.html
+- id: ev:アルストロメリア:2026-04-29:しんぐる!
+  kind: イベントシナリオ
+  name: しんぐる!
+  date: '2026-04-29'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/chiyuki/%E3%81%9D%E3%82%8C%E3%81%9E%E3%82%8C%E3%81%AE%E3%83%8D%E3%82%AC%E3%82%A4.html
+- id: ev:放課後クライマックスガールズ:2026-04-02:sand song
+  kind: イベントシナリオ
+  name: sand song
+  date: '2026-04-02'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/rinze/%E6%B5%81%E7%A0%82%E3%81%AE%E6%9E%9C%E3%81%A6%E3%81%AB.html
+- id: ev:ストレイライト:2026-02-27:Same or Not the same?
+  kind: イベントシナリオ
+  name: Same or Not the same?
+  date: '2026-02-27'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/fuyuko/%E3%81%99%E3%81%B9%E3%81%A6%E3%81%AF%E3%81%BE%E3%82%8B%E3%81%8F.html
+- id: 'ev:コメティック:2026-01-30:CoMETIK : In Focus'
+  kind: イベントシナリオ
+  name: 'CoMETIK : In Focus'
+  date: '2026-01-30'
+  tags:
+  - コメティック
+  image_url: https://brilliant.avalon-studio.work/cometik/luca/Three%20Captures.html
+- id: ev:アンティーカ:2026-01-01:終わる魔法、積み重ねた昨日
+  kind: イベントシナリオ
+  name: 終わる魔法、積み重ねた昨日
+  date: '2026-01-01'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/kogane/%E6%80%9D%E3%81%84%E5%87%BA%E3%82%92%E9%87%8D%E3%81%AD%E3%81%A6.html
+- id: ev:幽谷霧子:2025-12-17:結実、の先に
+  kind: イベントシナリオ
+  name: 結実、の先に
+  date: '2025-12-17'
+  tags:
+  - 幽谷霧子
+  - 杜野凛世
+  - 大崎甜花
+  - 和泉愛依
+  - 市川雛菜
+  - 緋田美琴
+  - 郁田はるき
+  image_url: https://brilliant.avalon-studio.work/cometik/haruki/%E3%81%8D%E3%81%9B%E3%81%8D%E3%80%81%E8%BE%BF%E3%81%A3%E3%81%A6.html
+- id: ev:イルミネーションスターズ:2025-10-30:ちいさな星にスポットライトを
+  kind: イベントシナリオ
+  name: ちいさな星にスポットライトを
+  date: '2025-10-30'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/hiori/%E5%A4%A9%E3%81%AB%E5%AF%82%E5%AF%A5.html
+- id: sc:イルミネーションスターズ:2025-09-19:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-09-19'
+  tags:
+  - イルミネーションスターズ
+- id: sc:ノクチル:2025-09-19:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-09-19'
+  tags:
+  - ノクチル
+- id: sc:アルストロメリア:2025-08-08:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-08-08'
+  tags:
+  - アルストロメリア
+- id: sc:コメティック:2025-08-08:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-08-08'
+  tags:
+  - コメティック
+- id: sc:ストレイライト:2025-07-08:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-07-08'
+  tags:
+  - ストレイライト
+- id: sc:放課後クライマックスガールズ:2025-07-08:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-07-08'
+  tags:
+  - 放課後クライマックスガールズ
+- id: sc:アンティーカ:2025-06-17:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-06-17'
+  tags:
+  - アンティーカ
+- id: sc:シーズ:2025-06-17:say "Halo"
+  kind: プロデュースシナリオ
+  name: say "Halo"
+  date: '2025-06-17'
+  tags:
+  - シーズ
+- id: ev:アルストロメリア:2025-05-30:よっつのものがたり
+  kind: イベントシナリオ
+  name: よっつのものがたり
+  date: '2025-05-30'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/amana/%E3%81%A4%E3%81%A5%E3%81%84%E3%81%A6%E3%81%84%E3%81%8F%E3%82%82%E3%81%AE%E3%81%8C%E3%81%9F%E3%82%8A.html
+- id: sc:郁田はるき:2025-05-09:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2025-05-09'
+  tags:
+  - 郁田はるき
+- id: sc:鈴木羽那:2025-05-09:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2025-05-09'
+  tags:
+  - 鈴木羽那
+- id: ev:シーズ:2025-04-29:Eyes to SHHis
+  kind: イベントシナリオ
+  name: Eyes to SHHis
+  date: '2025-04-29'
+  tags:
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/nichika/%E3%81%9D%E3%81%AE%E5%85%88%E3%80%81.html
+- id: sc:斑鳩ルカ:2025-04-10:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2025-04-10'
+  tags:
+  - 斑鳩ルカ
+- id: ev:ノクチル:2025-04-02:コースティクス・ノクチルカ
+  kind: イベントシナリオ
+  name: コースティクス・ノクチルカ
+  date: '2025-04-02'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/hinana/sail.html
+- id: ev:八宮めぐる:2025-02-28:とまりかぜの春たちは
+  kind: イベントシナリオ
+  name: とまりかぜの春たちは
+  date: '2025-02-28'
+  tags:
+  - 八宮めぐる
+  - 白瀬咲耶
+  - 幽谷霧子
+  - 杜野凛世
+  - 黛冬優子
+  - 浅倉透
+  - 七草にちか
+  image_url: https://brilliant.avalon-studio.work/noctchill/toru/caaaaaaall.html
+- id: ev:ストレイライト:2025-01-30:En Route
+  kind: イベントシナリオ
+  name: En Route
+  date: '2025-01-30'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/mei/%E7%8D%B2%E3%82%8B%E3%82%88%EF%BC%81.html
+- id: sc:斑鳩ルカ:2025-01-27:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2025-01-27'
+  tags:
+  - 斑鳩ルカ
+- id: sc:郁田はるき:2025-01-27:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2025-01-27'
+  tags:
+  - 郁田はるき
+- id: sc:鈴木羽那:2025-01-27:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2025-01-27'
+  tags:
+  - 鈴木羽那
+- id: sc:緋田美琴:2025-01-09:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2025-01-09'
+  tags:
+  - 緋田美琴
+- id: ev:放課後クライマックスガールズ:2025-01-01:くつろぎクライマックスガールズ
+  kind: イベントシナリオ
+  name: くつろぎクライマックスガールズ
+  date: '2025-01-01'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/chiyoko/%E3%82%AF%E3%83%A9%E3%82%A4%E3%83%9E%E3%83%83%E3%82%AF%E3%82%B9%E5%A4%A7%E8%B2%A7%E6%B0%91.html
+- id: ev:風野灯織:2024-12-11:冬が灯る先
+  kind: イベントシナリオ
+  name: 冬が灯る先
+  date: '2024-12-11'
+  tags:
+  - 風野灯織
+  - 小宮果穂
+  - 園田智代子
+  - 桑山千雪
+  - 和泉愛依
+  - 樋口円香
+  - 緋田美琴
+  - 斑鳩ルカ
+  image_url: https://brilliant.avalon-studio.work/shhis/mikoto/GIFT.html
+- id: sc:七草にちか:2024-12-11:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-12-11'
+  tags:
+  - 七草にちか
+- id: sc:八宮めぐる:2024-11-18:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-11-18'
+  tags:
+  - 八宮めぐる
+- id: ev:アンティーカ:2024-10-31:794.62Mhz
+  kind: イベントシナリオ
+  name: 794.62Mhz
+  date: '2024-10-31'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/mamimi/%E3%83%A1%E3%83%A2%E3%83%A9%E3%83%96%E3%83%AB%E3%83%BB%E3%82%B7%E3%83%B3%E3%82%B0%E3%82%B9.html
+- id: sc:斑鳩ルカ:2024-10-09:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2024-10-09'
+  tags:
+  - 斑鳩ルカ
+- id: sc:郁田はるき:2024-10-09:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2024-10-09'
+  tags:
+  - 郁田はるき
+- id: sc:鈴木羽那:2024-10-09:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2024-10-09'
+  tags:
+  - 鈴木羽那
+- id: ev:放課後クライマックスガールズ:2024-09-29:夢のあと、さき
+  kind: イベントシナリオ
+  name: 夢のあと、さき
+  date: '2024-09-29'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/juri/%E7%B4%A1%E3%81%90%E9%BB%84%E6%98%8F.html
+- id: ev:アルストロメリア:2024-08-30:【配信!】 おはこんばんストロメリア!
+  kind: イベントシナリオ
+  name: 【配信!】 おはこんばんストロメリア!
+  date: '2024-08-30'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/chiyuki/%E7%A7%81%E3%81%9F%E3%81%A1%E3%82%89%E3%81%97%E3%81%8F.html
+- id: sc:有栖川夏葉:2024-07-09:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-07-09'
+  tags:
+  - 有栖川夏葉
+- id: ev:シーズ:2024-06-29:それはとても青く。
+  kind: イベントシナリオ
+  name: それはとても青く。
+  date: '2024-06-29'
+  tags:
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/mikoto/BLUESKY.html
+- id: sc:幽谷霧子:2024-06-19:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-06-19'
+  tags:
+  - 幽谷霧子
+- id: ev:コメティック:2024-05-30:THE (CoMETIK) EPISODE
+  kind: イベントシナリオ
+  name: THE (CoMETIK) EPISODE
+  date: '2024-05-30'
+  tags:
+  - コメティック
+  image_url: https://brilliant.avalon-studio.work/cometik/luca/%E5%A4%9C%E3%81%AB%E3%81%AA%E3%81%A3%E3%81%A6.html
+- id: sc:杜野凛世:2024-05-21:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-05-21'
+  tags:
+  - 杜野凛世
+- id: ev:イルミネーションスターズ:2024-04-29:絆光記
+  kind: イベントシナリオ
+  name: 絆光記
+  date: '2024-04-29'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/meguru/%E7%8E%8B%E3%81%A8%E8%9A%A4.html
+- id: sc:コメティック:2024-04-24:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2024-04-24'
+  tags:
+  - コメティック
+- id: sc:斑鳩ルカ:2024-04-24:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2024-04-24'
+  tags:
+  - 斑鳩ルカ
+- id: sc:郁田はるき:2024-04-24:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2024-04-24'
+  tags:
+  - 郁田はるき
+- id: sc:鈴木羽那:2024-04-24:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2024-04-24'
+  tags:
+  - 鈴木羽那
+- id: ev:ストレイライト:2024-04-02:Stay just the way you are
+  kind: イベントシナリオ
+  name: Stay just the way you are
+  date: '2024-04-02'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/asahi/%E5%A4%95%E6%97%A5%E3%81%AB%E7%85%A7%E3%82%89%E3%81%95%E3%82%8C%E5%85%89%E3%82%8B%E3%82%82%E3%81%AE.html
+- id: ev:アンティーカ:2024-02-28:タイム・オブ・グッバイズ
+  kind: イベントシナリオ
+  name: タイム・オブ・グッバイズ
+  date: '2024-02-28'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/kiriko/%E5%B7%A1%E3%83%BB%E5%B7%A1%E3%83%BB%E8%8A%B1%E3%83%BB%E9%A2%A8.html
+- id: sc:福丸小糸:2024-02-19:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-02-19'
+  tags:
+  - 福丸小糸
+- id: ev:ノクチル:2024-01-30:いきどまりの自由
+  kind: イベントシナリオ
+  name: いきどまりの自由
+  date: '2024-01-30'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/toru/%E3%81%9F%E3%81%99%E3%82%82%E3%81%AE%E3%81%AB%E3%81%A4%E3%81%84%E3%81%A6.html
+- id: sc:市川雛菜:2024-01-22:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2024-01-22'
+  tags:
+  - 市川雛菜
+- id: ev:コメティック:2024-01-01:no/ode
+  kind: イベントシナリオ
+  name: no/ode
+  date: '2024-01-01'
+  tags:
+  - コメティック
+  image_url: https://brilliant.avalon-studio.work/cometik/hana/%E9%BB%92%E8%89%B2%E5%BD%97%E6%98%9F.html
+- id: ev:月岡恋鐘:2023-12-11:ロード・トゥ・ハッピーホリデー！
+  kind: イベントシナリオ
+  name: ロード・トゥ・ハッピーホリデー！
+  date: '2023-12-11'
+  tags:
+  - 月岡恋鐘
+  - 三峰結華
+  - 有栖川夏葉
+  - 市川雛菜
+  - 福丸小糸
+  - 鈴木羽那
+  - 郁田はるき
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/natsuha/%E3%83%92%E3%82%A4%E3%83%A9%E3%82%AE%E3%81%AE%E7%AA%93%E8%BE%BA%E3%81%AB.html
+- id: sc:郁田はるき:2023-12-11:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2023-12-11'
+  tags:
+  - 郁田はるき
+- id: sc:鈴木羽那:2023-12-11:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2023-12-11'
+  tags:
+  - 鈴木羽那
+- id: sc:櫻木真乃:2023-11-13:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-11-13'
+  tags:
+  - 櫻木真乃
+- id: ev:ストレイライト:2023-10-30:Wintermute,down
+  kind: イベントシナリオ
+  name: Wintermute,down
+  date: '2023-10-30'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/asahi/%E7%9C%9F%E7%A9%BA%E3%81%AE%E5%BA%AD.html
+- id: sc:黛冬優子:2023-10-11:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-10-11'
+  tags:
+  - 黛冬優子
+- id: ev:シーズ:2023-09-30:not Enough
+  kind: イベントシナリオ
+  name: not Enough
+  date: '2023-09-30'
+  tags:
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/mikoto/AWAKE.html
+- id: sc:浅倉透:2023-09-11:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-09-11'
+  tags:
+  - 浅倉透
+- id: sc:樋口円香:2023-09-10:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-09-10'
+  tags:
+  - 樋口円香
+- id: ev:アルストロメリア:2023-08-31:好きの満ち欠け
+  kind: イベントシナリオ
+  name: 好きの満ち欠け
+  date: '2023-08-31'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/tenka/%E6%A5%BD%E3%81%97%E3%81%84%E3%81%8C%E3%81%9F%E3%81%8F%E3%81%95%E3%82%93.html
+- id: ev:櫻木真乃:2023-08-21:バイ・スパイラル
+  kind: イベントシナリオ
+  name: バイ・スパイラル
+  date: '2023-08-21'
+  tags:
+  - 櫻木真乃
+  - 田中摩美々
+  - 西城樹里
+  - 大崎甘奈
+  - 大崎甜花
+  - 芹沢あさひ
+  - 斑鳩ルカ
+  image_url: https://brilliant.avalon-studio.work/cometik/luca/%E6%9D%96%E3%81%9F%E3%81%A1%E3%81%AE%E8%B6%B3%E8%B7%A1.html
+- id: sc:七草にちか:2023-08-09:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2023-08-09'
+  tags:
+  - 七草にちか
+- id: sc:緋田美琴:2023-08-09:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2023-08-09'
+  tags:
+  - 緋田美琴
+- id: ev:放課後クライマックスガールズ:2023-06-30:綺羅星ルックバック
+  kind: イベントシナリオ
+  name: 綺羅星ルックバック
+  date: '2023-06-30'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/chiyoko/chocolate-next-door.html
+- id: sc:園田智代子:2023-06-20:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-06-20'
+  tags:
+  - 園田智代子
+- id: sc:西城樹里:2023-06-20:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-06-20'
+  tags:
+  - 西城樹里
+- id: ev:アンティーカ:2023-05-31:月が焦がれる太陽/月
+  kind: イベントシナリオ
+  name: 月が焦がれる太陽/月
+  date: '2023-05-31'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/yuika/%E7%84%A6.html
+- id: sc:白瀬咲耶:2023-05-22:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-05-22'
+  tags:
+  - 白瀬咲耶
+- id: ev:イルミネーションスターズ:2023-04-30:ヒカリと夜の音楽、またはクロノスタシス
+  kind: イベントシナリオ
+  name: ヒカリと夜の音楽、またはクロノスタシス
+  date: '2023-04-30'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/meguru/%E9%9D%92%E9%A2%A8%E3%80%81%E9%A7%86%E3%81%91%E3%81%A6%E3%81%84%E3%81%8F.html
+- id: sc:月岡恋鐘:2023-04-21:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-04-21'
+  tags:
+  - 月岡恋鐘
+- id: sc:斑鳩ルカ:2023-04-02:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2023-04-02'
+  tags:
+  - 斑鳩ルカ
+- id: ev:ノクチル:2023-04-01:ワールプールフールガールズ
+  kind: イベントシナリオ
+  name: ワールプールフールガールズ
+  date: '2023-04-01'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/hinana/THE-WORLD.html
+- id: ev:斑鳩ルカ:2023-03-21:ジ・エピソード
+  kind: イベントシナリオ
+  name: ジ・エピソード
+  date: '2023-03-21'
+  tags:
+  - 斑鳩ルカ
+- id: sc:小宮果穂:2023-03-10:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-03-10'
+  tags:
+  - 小宮果穂
+- id: ev:シーズ:2023-02-28:セヴン＃ス
+  kind: イベントシナリオ
+  name: セヴン＃ス
+  date: '2023-02-28'
+  tags:
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/mikoto/STAGE.html
+- id: sc:桑山千雪:2023-02-10:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-02-10'
+  tags:
+  - 桑山千雪
+- id: ev:ストレイライト:2023-01-31:VS.
+  kind: イベントシナリオ
+  name: VS.
+  date: '2023-01-31'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/mei/%E3%81%AA%E3%82%93%E3%81%A7%E3%82%82%E3%81%AA%E3%81%84%EF%BD%9E.html
+- id: sc:三峰結華:2023-01-20:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2023-01-20'
+  tags:
+  - 三峰結華
+- id: ev:アルストロメリア:2023-01-01:私たちのためのフレーズ
+  kind: イベントシナリオ
+  name: 私たちのためのフレーズ
+  date: '2023-01-01'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/tenka/my-lyrics.html
+- id: sc:大崎甘奈:2022-12-20:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2022-12-20'
+  tags:
+  - 大崎甘奈
+- id: sc:大崎甜花:2022-12-20:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2022-12-20'
+  tags:
+  - 大崎甜花
+- id: ev:風野灯織:2022-12-09:線たちの12月
+  kind: イベントシナリオ
+  name: 線たちの12月
+  date: '2022-12-09'
+  tags:
+  - 風野灯織
+  - 白瀬咲耶
+  - 杜野凛世
+  - 浅倉透
+  - 福丸小糸
+  image_url: https://brilliant.avalon-studio.work/lantica/sakuya/%E5%86%AC%E3%81%AE%E9%9A%99%E9%96%93.html
+- id: sc:七草にちか:2022-11-30:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2022-11-30'
+  tags:
+  - 七草にちか
+- id: sc:緋田美琴:2022-11-30:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2022-11-30'
+  tags:
+  - 緋田美琴
+- id: sc:和泉愛依:2022-11-10:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2022-11-10'
+  tags:
+  - 和泉愛依
+- id: ev:放課後クライマックスガールズ:2022-10-31:夢色ストライド、どこまでも
+  kind: イベントシナリオ
+  name: 夢色ストライド、どこまでも
+  date: '2022-10-31'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/juri/%E6%97%A5%E3%80%85%E3%81%AE%E7%81%AF%E3%82%8A.html
+- id: sc:芹沢あさひ:2022-10-11:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2022-10-11'
+  tags:
+  - 芹沢あさひ
+- id: ev:アンティーカ:2022-09-30:かいぶつのうた
+  kind: イベントシナリオ
+  name: かいぶつのうた
+  date: '2022-09-30'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/kiriko/%E5%90%BC%E3%83%BB%E5%90%BC%E3%83%BB%E7%86%B1%E3%83%BB%E3%80%85.html
+- id: sc:風野灯織:2022-09-09:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2022-09-09'
+  tags:
+  - 風野灯織
+- id: ev:イルミネーションスターズ:2022-08-31:For Your Eyes Only
+  kind: イベントシナリオ
+  name: For Your Eyes Only
+  date: '2022-08-31'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/mano/%E7%A7%81%E3%81%AE%E3%83%AC%E3%83%B3%E3%82%BA%E3%81%AE%E5%85%88%E3%81%AE%E3%81%93%E3%81%A8.html
+- id: sc:田中摩美々:2022-08-10:S.T.E.P.
+  kind: プロデュースシナリオ
+  name: S.T.E.P.
+  date: '2022-08-10'
+  tags:
+  - 田中摩美々
+- id: ev:三峰結華:2022-07-31:ロング・ログ・エンドロール
+  kind: イベントシナリオ
+  name: ロング・ログ・エンドロール
+  date: '2022-07-31'
+  tags:
+  - 三峰結華
+  - 小宮果穂
+  - 有栖川夏葉
+  - 大崎甘奈
+  - 大崎甜花
+  - 黛冬優子
+  - 和泉愛依
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/kaho/%E3%83%AD%E3%83%B3%E3%82%B0%E3%83%BB%E3%82%B7%E3%83%A7%E3%83%BC%E3%83%88%E3%83%BB%E3%82%BF%E3%82%A4%E3%83%A0%EF%BC%81.html
+- id: ev:ストレイライト:2022-06-30:if(!Straylight)
+  kind: イベントシナリオ
+  name: if(!Straylight)
+  date: '2022-06-30'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/fuyuko/if.html
+- id: ev:ノクチル:2022-05-31:天檻
+  kind: イベントシナリオ
+  name: 天檻
+  date: '2022-05-31'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/madoka/%E6%B4%92%E8%90%BD.html
+- id: ev:シーズ:2022-04-30:モノラル・ダイアローグス
+  kind: イベントシナリオ
+  name: モノラル・ダイアローグス
+  date: '2022-04-30'
+  tags:
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/nichika/%E3%81%82%E3%81%A3%E3%81%8B%E3%81%84.html
+- id: ev:アルストロメリア:2022-04-01:YOUR/MY Love letter
+  kind: イベントシナリオ
+  name: YOUR/MY Love letter
+  date: '2022-04-01'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/chiyuki/signal.html
+- id: ev:放課後クライマックスガールズ:2022-02-28:アフター・スクール・タイム
+  kind: イベントシナリオ
+  name: アフター・スクール・タイム
+  date: '2022-02-28'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/natsuha/%E6%98%8E%E6%97%A5%E3%81%AE%E6%80%9D%E3%81%84%E5%87%BA%E3%81%A7%E7%AC%91%E3%81%A3%E3%81%A6.html
+- id: ev:イルミネーションスターズ:2022-01-31:はこぶものたち
+  kind: イベントシナリオ
+  name: はこぶものたち
+  date: '2022-01-31'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/hiori/WtoW.html
+- id: ev:八宮めぐる:2022-01-01:#２８３をひろげよう
+  kind: イベントシナリオ
+  name: '#２８３をひろげよう'
+  date: '2022-01-01'
+  tags:
+  - 八宮めぐる
+  - 西城樹里
+  - 桑山千雪
+  - 芹沢あさひ
+  - 樋口円香
+  - 市川雛菜
+  image_url: https://brilliant.avalon-studio.work/noctchill/hinana/like.html
+- id: ev:アンティーカ:2021-12-10:感光注意報
+  kind: イベントシナリオ
+  name: 感光注意報
+  date: '2021-12-10'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/yuika/%E3%83%92%E3%83%88%E3%83%88%E3%82%AD%EF%BC%8F%E3%83%88%E3%83%AF.html
+- id: sc:シーズ:2021-11-30:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2021-11-30'
+  tags:
+  - シーズ
+- id: sc:七草にちか:2021-11-30:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2021-11-30'
+  tags:
+  - 七草にちか
+- id: sc:緋田美琴:2021-11-30:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2021-11-30'
+  tags:
+  - 緋田美琴
+- id: sc:市川雛菜:2021-11-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-11-10'
+  tags:
+  - 市川雛菜
+- id: sc:樋口円香:2021-11-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-11-10'
+  tags:
+  - 樋口円香
+- id: sc:浅倉透:2021-11-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-11-10'
+  tags:
+  - 浅倉透
+- id: sc:福丸小糸:2021-11-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-11-10'
+  tags:
+  - 福丸小糸
+- id: ev:ストレイライト:2021-10-31:Run 4 ???
+  kind: イベントシナリオ
+  name: Run 4 ???
+  date: '2021-10-31'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/fuyuko/Wrong%EF%BC%9F.html
+- id: ev:ハロウィン:2021-09-30:密着!ハロウィンワールド24時
+  kind: イベントシナリオ
+  name: 密着!ハロウィンワールド24時
+  date: '2021-09-30'
+  tags:
+  - ハロウィン
+  image_url: https://brilliant.avalon-studio.work/shhis/nichika/%E6%AD%BB%E7%A5%9E%E3%83%AA%E3%83%9D%E3%83%BC%E3%83%88.html
+- id: sc:和泉愛依:2021-09-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-09-10'
+  tags:
+  - 和泉愛依
+- id: sc:芹沢あさひ:2021-09-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-09-10'
+  tags:
+  - 芹沢あさひ
+- id: sc:黛冬優子:2021-09-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-09-10'
+  tags:
+  - 黛冬優子
+- id: ev:ノクチル:2021-08-31:さざなみはいつも凡庸な音がする
+  kind: イベントシナリオ
+  name: さざなみはいつも凡庸な音がする
+  date: '2021-08-31'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/koito/%E5%82%8D%E7%99%BD%E3%81%AE%E3%81%82%E3%81%84%E3%81%A0.html
+- id: sc:大崎甘奈:2021-08-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-08-10'
+  tags:
+  - 大崎甘奈
+- id: sc:大崎甜花:2021-08-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-08-10'
+  tags:
+  - 大崎甜花
+- id: sc:桑山千雪:2021-08-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-08-10'
+  tags:
+  - 桑山千雪
+- id: ev:櫻木真乃:2021-07-31:アイムベリーベリーソーリー
+  kind: イベントシナリオ
+  name: アイムベリーベリーソーリー
+  date: '2021-07-31'
+  tags:
+  - 櫻木真乃
+  - アンティーカ
+  - 園田智代子
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/lantica/kogane/%E3%83%93%E3%82%B3%E3%83%BC%E3%82%BA%E3%83%BB%E3%83%A9%E3%83%96.html
+- id: sc:園田智代子:2021-07-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-07-10'
+  tags:
+  - 園田智代子
+- id: sc:小宮果穂:2021-07-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-07-10'
+  tags:
+  - 小宮果穂
+- id: sc:有栖川夏葉:2021-07-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-07-10'
+  tags:
+  - 有栖川夏葉
+- id: sc:杜野凛世:2021-07-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-07-10'
+  tags:
+  - 杜野凛世
+- id: sc:西城樹里:2021-07-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-07-10'
+  tags:
+  - 西城樹里
+- id: ev:シーズ:2021-06-30:OO-ct.　──ノー・カラット
+  kind: イベントシナリオ
+  name: OO-ct.　──ノー・カラット
+  date: '2021-06-30'
+  tags:
+  - シーズ
+  image_url: https://brilliant.avalon-studio.work/shhis/mikoto/RESONANCE.html
+- id: sc:三峰結華:2021-06-11:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-06-11'
+  tags:
+  - 三峰結華
+- id: sc:幽谷霧子:2021-06-11:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-06-11'
+  tags:
+  - 幽谷霧子
+- id: sc:月岡恋鐘:2021-06-11:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-06-11'
+  tags:
+  - 月岡恋鐘
+- id: sc:田中摩美々:2021-06-11:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-06-11'
+  tags:
+  - 田中摩美々
+- id: sc:白瀬咲耶:2021-06-11:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-06-11'
+  tags:
+  - 白瀬咲耶
+- id: ev:アルストロメリア:2021-05-31:アンカーボルトソング
+  kind: イベントシナリオ
+  name: アンカーボルトソング
+  date: '2021-05-31'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/amana/ever-.html
+- id: sc:八宮めぐる:2021-05-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-05-10'
+  tags:
+  - 八宮めぐる
+- id: sc:櫻木真乃:2021-05-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-05-10'
+  tags:
+  - 櫻木真乃
+- id: sc:風野灯織:2021-05-10:Landing point
+  kind: プロデュースシナリオ
+  name: Landing point
+  date: '2021-05-10'
+  tags:
+  - 風野灯織
+- id: ev:放課後クライマックスガールズ:2021-04-20:ミッション・コンプリート!
+  kind: イベントシナリオ
+  name: ミッション・コンプリート!
+  date: '2021-04-20'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/chiyoko/code-SH%E2%98%86%E2%98%86TING-star.html
+- id: sc:市川雛菜:2021-04-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2021-04-20'
+  tags:
+  - 市川雛菜
+- id: sc:樋口円香:2021-04-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2021-04-20'
+  tags:
+  - 樋口円香
+- id: sc:浅倉透:2021-04-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2021-04-20'
+  tags:
+  - 浅倉透
+- id: sc:福丸小糸:2021-04-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2021-04-20'
+  tags:
+  - 福丸小糸
+- id: sc:緋田美琴:2021-04-08:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2021-04-08'
+  tags:
+  - 緋田美琴
+- id: sc:七草にちか:2021-04-05:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2021-04-05'
+  tags:
+  - 七草にちか
+- id: ev:イルミネーションスターズ:2021-04-01:青のReflection
+  kind: イベントシナリオ
+  name: 青のReflection
+  date: '2021-04-01'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/meguru/Scoop-up-Scraps.html
+- id: ev:アンティーカ:2021-02-28:見て見ぬふりをすくって
+  kind: イベントシナリオ
+  name: 見て見ぬふりをすくって
+  date: '2021-02-28'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/sakuya/%E3%81%82%E3%81%AE%E3%81%AD%E3%81%8C%E8%A8%80%E3%81%88%E3%82%8B%E5%A0%B4%E6%89%80.html
+- id: ev:ストレイライト:2021-01-31:The Straylight
+  kind: イベントシナリオ
+  name: The Straylight
+  date: '2021-01-31'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/mei/%E3%81%84%E3%82%8B%E3%81%A3%E3%81%97%E3%82%87%EF%BC%81.html
+- id: ev:ノクチル:2021-01-01:海へ出るつもりじゃなかったし
+  kind: イベントシナリオ
+  name: 海へ出るつもりじゃなかったし
+  date: '2021-01-01'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/toru/goodluck-noroma.html
+- id: ev:イルミネーションスターズ:2020-12-11:明るい部屋
+  kind: イベントシナリオ
+  name: 明るい部屋
+  date: '2020-12-11'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  - ストレイライト
+  - ノクチル
+  - 七草はづき
+  - 天井努
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/rinze/%E6%97%A5%E3%82%92%E9%A3%9F%E3%82%93%E3%81%A7%E3%80%81%E5%A4%9C%E3%82%92%E5%95%9C%E3%81%A3%E3%81%A6.html
+- id: sc:ノクチル:2020-11-20:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2020-11-20'
+  tags:
+  - ノクチル
+- id: sc:市川雛菜:2020-11-20:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2020-11-20'
+  tags:
+  - 市川雛菜
+- id: sc:浅倉透:2020-11-20:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2020-11-20'
+  tags:
+  - 浅倉透
+- id: ev:アルストロメリア:2020-10-31:流れ星が消えるまでのジャーニー
+  kind: イベントシナリオ
+  name: 流れ星が消えるまでのジャーニー
+  date: '2020-10-31'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/tenka/%E3%83%AA%E3%83%88%E3%83%AB%E3%83%BB%E3%82%B9%E3%82%BF%E3%83%BC%E3%82%BA.html
+- id: ev:ハロウィン:2020-09-30:ゴシップ・キャンディ ! -魔法の本とおかしな食べ物-
+  kind: イベントシナリオ
+  name: ゴシップ・キャンディ ! -魔法の本とおかしな食べ物-
+  date: '2020-09-30'
+  tags:
+  - ハロウィン
+  image_url: https://brilliant.avalon-studio.work/straylight/asahi/ghost-side.html
+- id: ev:放課後クライマックスガールズ:2020-08-31:many screens
+  kind: イベントシナリオ
+  name: many screens
+  date: '2020-08-31'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/kaho/%E7%B6%9A%EF%BC%81%EF%BC%88%E5%AE%8C%E5%85%A8%EF%BC%89%E7%87%83%E7%84%BC.html
+- id: ev:イルミネーションスターズ:2020-07-31:アジェンダ２８３
+  kind: イベントシナリオ
+  name: アジェンダ２８３
+  date: '2020-07-31'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  - ストレイライト
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/mano/%E3%81%A4%E3%82%80%E3%81%8E%E3%80%81%E3%81%BE%E3%81%B0%E3%82%86%E3%81%8F%E3%80%82%E6%98%9F%E5%B1%91%E3%81%9F%E3%81%A1.html
+- id: sc:和泉愛依:2020-07-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-07-20'
+  tags:
+  - 和泉愛依
+- id: sc:芹沢あさひ:2020-07-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-07-20'
+  tags:
+  - 芹沢あさひ
+- id: sc:黛冬優子:2020-07-20:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-07-20'
+  tags:
+  - 黛冬優子
+- id: ev:ノクチル:2020-06-30:天塵
+  kind: イベントシナリオ
+  name: 天塵
+  date: '2020-06-30'
+  tags:
+  - ノクチル
+  image_url: https://brilliant.avalon-studio.work/noctchill/madoka/%E6%B8%B8%E9%AD%9A.html
+- id: sc:三峰結華:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 三峰結華
+- id: sc:大崎甘奈:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 大崎甘奈
+- id: sc:大崎甜花:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 大崎甜花
+- id: sc:幽谷霧子:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 幽谷霧子
+- id: sc:月岡恋鐘:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 月岡恋鐘
+- id: sc:桑山千雪:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 桑山千雪
+- id: sc:田中摩美々:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 田中摩美々
+- id: sc:白瀬咲耶:2020-06-10:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-06-10'
+  tags:
+  - 白瀬咲耶
+- id: ev:イルミネーションスターズ:2020-05-31:くもりガラスの銀曜日
+  kind: イベントシナリオ
+  name: くもりガラスの銀曜日
+  date: '2020-05-31'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/hiori/%E5%AE%9D%E7%9F%B3%E8%89%B2%E3%81%AE%E3%81%97%E3%81%8A%E3%82%8A.html
+- id: sc:八宮めぐる:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 八宮めぐる
+- id: sc:園田智代子:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 園田智代子
+- id: sc:小宮果穂:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 小宮果穂
+- id: sc:有栖川夏葉:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 有栖川夏葉
+- id: sc:杜野凛世:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 杜野凛世
+- id: sc:櫻木真乃:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 櫻木真乃
+- id: sc:西城樹里:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 西城樹里
+- id: sc:風野灯織:2020-05-13:G.R.A.D.
+  kind: プロデュースシナリオ
+  name: G.R.A.D.
+  date: '2020-05-13'
+  tags:
+  - 風野灯織
+- id: ev:アンティーカ:2020-04-30:ストーリー・ストーリー
+  kind: イベントシナリオ
+  name: ストーリー・ストーリー
+  date: '2020-04-30'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/yuika/%E3%81%8A%E3%81%AF%E3%82%88%E3%81%86%E3%81%A8%E6%97%A5%E5%90%91%E3%81%AB%E6%89%8B%E3%82%92%E6%8C%AF%E3%82%8B.html
+- id: sc:市川雛菜:2020-04-12:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2020-04-12'
+  tags:
+  - 市川雛菜
+- id: sc:福丸小糸:2020-04-09:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2020-04-09'
+  tags:
+  - 福丸小糸
+- id: sc:樋口円香:2020-04-06:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2020-04-06'
+  tags:
+  - 樋口円香
+- id: sc:浅倉透:2020-04-03:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2020-04-03'
+  tags:
+  - 浅倉透
+- id: ev:ストレイライト:2020-04-01:WorldEnd:BreakDown
+  kind: イベントシナリオ
+  name: WorldEnd:BreakDown
+  date: '2020-04-01'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/fuyuko/%EF%BC%A0%E3%82%B9%E3%83%88%E3%83%BC%E3%83%AA%E3%82%A3%E3%82%BA.html
+- id: ev:アルストロメリア:2020-02-29:薄桃色にこんがらがって
+  kind: イベントシナリオ
+  name: 薄桃色にこんがらがって
+  date: '2020-02-29'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/chiyuki/%E3%83%89%E3%82%A5%E3%83%AF%E3%83%83%E3%83%81%E3%83%A3%E3%83%A9%E3%83%96%EF%BC%81.html
+- id: ev:放課後クライマックスガールズ:2020-01-31:階段の先の君へ
+  kind: イベントシナリオ
+  name: 階段の先の君へ
+  date: '2020-01-31'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/juri/%E5%9D%82%E9%81%93%E3%81%A0%E3%82%89%E3%81%91%E3%81%AE%E3%81%93%E3%81%AE%E8%A1%97%E3%81%A7.html
+- id: ev:イルミネーションスターズ:2020-01-01:［MAKING］スノー・マジック！
+  kind: イベントシナリオ
+  name: ［MAKING］スノー・マジック！
+  date: '2020-01-01'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/lantica/mamimi/%E3%83%87%E3%82%BF%E3%83%A9%E3%83%A1%E3%83%8F%E3%83%83%E3%82%B7%E3%83%A5%E3%82%BF%E3%82%B0.html
+- id: ev:イルミネーションスターズ:2019-12-13:きよしこの夜、プレゼン・フォー・ユー！～お客様の中にサンタはいらっしゃいますかSP～
+  kind: イベントシナリオ
+  name: きよしこの夜、プレゼン・フォー・ユー！～お客様の中にサンタはいらっしゃいますかSP～
+  date: '2019-12-13'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  - ストレイライト
+  - 七草はづき
+  - 天井努
+  image_url: https://brilliant.avalon-studio.work/straylight/asahi/%E3%83%97%E3%83%AC%E3%82%BC%E3%83%B3%E3%83%BB%E3%83%90%E3%83%88%E3%83%B3%EF%BC%81.html
+- id: ev:イルミネーションスターズ:2019-10-31:Star n dew by me
+  kind: イベントシナリオ
+  name: Star n dew by me
+  date: '2019-10-31'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/meguru/ah-hikariyo.html
+- id: ev:ハロウィン:2019-09-30:ミルキィウェイ61-世界と世界が交わる夜に-
+  kind: イベントシナリオ
+  name: ミルキィウェイ61-世界と世界が交わる夜に-
+  date: '2019-09-30'
+  tags:
+  - ハロウィン
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/tenka/%E3%83%88%E3%82%A5%E3%82%A4%E3%83%B3%E3%82%AF%E3%83%AB%E3%83%BB%E3%83%88%E3%82%A5%E3%82%A4%E3%83%B3%E3%82%AF%E3%83%AB.html
+- id: sc:ストレイライト:2019-09-10:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-09-10'
+  tags:
+  - ストレイライト
+- id: sc:和泉愛依:2019-09-10:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-09-10'
+  tags:
+  - 和泉愛依
+- id: sc:芹沢あさひ:2019-09-10:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-09-10'
+  tags:
+  - 芹沢あさひ
+- id: sc:黛冬優子:2019-09-10:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-09-10'
+  tags:
+  - 黛冬優子
+- id: ev:アンティーカ:2019-08-31:十五夜「おもちをつこう」
+  kind: イベントシナリオ
+  name: 十五夜「おもちをつこう」
+  date: '2019-08-31'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/sakuya/%E6%9C%88%E6%98%A0%E3%81%88%E3%81%AE%E3%82%BD%E3%83%AF%E3%83%AC.html
+- id: ev:イルミネーションスターズ:2019-07-31:サマー・ミーツ・ワンダーランド
+  kind: イベントシナリオ
+  name: サマー・ミーツ・ワンダーランド
+  date: '2019-07-31'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  - ストレイライト
+  - 七草はづき
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/rinze/%E5%B8%B8%E5%A4%8FCLIMAX.html
+- id: ev:ストレイライト:2019-06-30:Straylight.run()
+  kind: イベントシナリオ
+  name: Straylight.run()
+  date: '2019-06-30'
+  tags:
+  - ストレイライト
+  image_url: https://brilliant.avalon-studio.work/straylight/mei/%E3%81%AA%E3%82%8B%E3%82%93%E3%81%98%E3%82%83%E3%82%93%EF%BC%9F.html
+- id: ev:放課後クライマックスガールズ:2019-05-31:轟!-とどろき- 紅蘭偉魔空珠†番外地
+  kind: イベントシナリオ
+  name: 轟!-とどろき- 紅蘭偉魔空珠†番外地
+  date: '2019-05-31'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/chiyoko/%E7%B4%85%E8%98%AD%E5%81%89%E9%AD%94%E7%A9%BA%E7%8F%A0%E3%81%AB%E6%8C%91%E3%82%81%EF%BC%81.html
+- id: ev:アルストロメリア:2019-04-29:完録、クエストロメリア! ～サイコロ編～
+  kind: イベントシナリオ
+  name: 完録、クエストロメリア! ～サイコロ編～
+  date: '2019-04-29'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/amana/%E3%83%8F%E3%83%83%E3%83%94%E3%83%BC%E3%81%AE%E7%AD%94%E3%81%88%E3%81%AF%E3%81%A9%E3%81%93%E3%81%AB%EF%BC%9F.html
+- id: sc:和泉愛依:2019-04-09:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2019-04-09'
+  tags:
+  - 和泉愛依
+- id: sc:黛冬優子:2019-04-05:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2019-04-05'
+  tags:
+  - 黛冬優子
+- id: sc:アルストロメリア:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - アルストロメリア
+- id: sc:アンティーカ:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - アンティーカ
+- id: sc:イルミネーションスターズ:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - イルミネーションスターズ
+- id: sc:三峰結華:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 三峰結華
+- id: sc:八宮めぐる:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 八宮めぐる
+- id: sc:園田智代子:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 園田智代子
+- id: sc:大崎甘奈:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 大崎甘奈
+- id: sc:大崎甜花:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 大崎甜花
+- id: sc:小宮果穂:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 小宮果穂
+- id: sc:幽谷霧子:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 幽谷霧子
+- id: sc:放課後クライマックスガールズ:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 放課後クライマックスガールズ
+- id: sc:月岡恋鐘:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 月岡恋鐘
+- id: sc:有栖川夏葉:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 有栖川夏葉
+- id: sc:杜野凛世:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 杜野凛世
+- id: sc:桑山千雪:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 桑山千雪
+- id: sc:櫻木真乃:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 櫻木真乃
+- id: sc:田中摩美々:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 田中摩美々
+- id: sc:白瀬咲耶:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 白瀬咲耶
+- id: sc:芹沢あさひ:2019-04-01:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2019-04-01'
+  tags:
+  - 芹沢あさひ
+- id: sc:西城樹里:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 西城樹里
+- id: sc:風野灯織:2019-04-01:ファン感謝祭
+  kind: プロデュースシナリオ
+  name: ファン感謝祭
+  date: '2019-04-01'
+  tags:
+  - 風野灯織
+- id: ev:イルミネーションスターズ:2019-03-22:PiCNiC BASKET!
+  kind: イベントシナリオ
+  name: PiCNiC BASKET!
+  date: '2019-03-22'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  - ストレイライト
+  - ノクチル
+  - シーズ
+  - コメティック
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/chiyuki/%E3%83%88%E3%82%AD%E3%83%BB%E3%83%A1%E3%82%AD%E3%83%BB%E3%82%BF%E3%82%B3%E3%81%95%E3%82%93.html
+- id: ev:アンティーカ:2019-02-28:MAGIA L'Antica ～アンティーカの5つの魔法～
+  kind: イベントシナリオ
+  name: MAGIA L'Antica ～アンティーカの5つの魔法～
+  date: '2019-02-28'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/kogane/SIDE%EF%BC%9AK.html
+- id: ev:イルミネーションスターズ:2019-01-31:Cathch the shiny tail
+  kind: イベントシナリオ
+  name: Cathch the shiny tail
+  date: '2019-01-31'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/hiori/%E9%A2%A8%E9%87%8E%E7%BD%B2%E9%95%B7%E3%81%AE%E4%B8%80%E6%97%A5%E5%8B%A4%E5%8B%99%E5%9B%9E%E6%83%B3%E9%8C%B2.html
+- id: ev:イルミネーションスターズ:2019-01-01:新春！２８３式かるた大全
+  kind: イベントシナリオ
+  name: 新春！２８３式かるた大全
+  date: '2019-01-01'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/lantica/kiriko/%E5%A8%98%E3%83%BB%E5%A8%98%E3%83%BB%E8%AC%B9%E3%83%BB%E8%B3%80.html
+- id: ev:イルミネーションスターズ:2018-12-14:オペレーション・サンタ！～包囲せよ２８３プロ～
+  kind: イベントシナリオ
+  name: オペレーション・サンタ！～包囲せよ２８３プロ～
+  date: '2018-12-14'
+  tags:
+  - イルミネーションスターズ
+  - アンティーカ
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/mano/%E3%81%AF%E3%81%98%E3%81%BE%E3%82%8A%E3%81%AE%E3%82%A8%E3%83%94%E3%83%AD%E3%83%BC%E3%82%B0.html
+- id: ev:ハロウィン:2018-09-30:ハロウィンワールドの旅人
+  kind: イベントシナリオ
+  name: ハロウィンワールドの旅人
+  date: '2018-09-30'
+  tags:
+  - ハロウィン
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/meguru/captain-pumpkin.html
+- id: ev:放課後クライマックスガールズ:2018-07-31:夏は短し海でしょ！乙女たち～お待ち遠サマ★ごちそうSUMMER!!～
+  kind: イベントシナリオ
+  name: 夏は短し海でしょ！乙女たち～お待ち遠サマ★ごちそうSUMMER!!～
+  date: '2018-07-31'
+  tags:
+  - 放課後クライマックスガールズ
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/kaho/%E9%89%84%E6%9D%BF%E2%98%85%E7%B5%B6%E5%93%81%E2%98%85%E6%B5%B7%E3%81%AE%E5%AE%B6.html
+- id: ev:アルストロメリア:2018-06-30:満開、アルストロメリア流幸福論─つなぐ・まごころ・みっつ─
+  kind: イベントシナリオ
+  name: 満開、アルストロメリア流幸福論─つなぐ・まごころ・みっつ─
+  date: '2018-06-30'
+  tags:
+  - アルストロメリア
+  image_url: https://brilliant.avalon-studio.work/alstroemeria/amana/%E5%B9%B8%E3%81%9B%E3%81%AE%E3%82%8A%E3%82%93%E3%81%94%E9%A3%B4.html
+- id: ev:放課後クライマックスガールズ:2018-05-31:五色 爆発! 合宿 クライマックス!
+  kind: イベントシナリオ
+  name: 五色 爆発! 合宿 クライマックス!
+  date: '2018-05-31'
+  tags:
+  - 放課後クライマックスガールズ
+  image_url: https://brilliant.avalon-studio.work/houkago-climax-girls/natsuha/%E9%81%8A%E3%81%B3%E3%82%82%E6%9C%AC%E6%B0%97%E3%81%A7.html
+- id: ev:アンティーカ:2018-05-04:廻る歯車、運命の瞬間
+  kind: イベントシナリオ
+  name: 廻る歯車、運命の瞬間
+  date: '2018-05-04'
+  tags:
+  - アンティーカ
+  image_url: https://brilliant.avalon-studio.work/lantica/mamimi/%E3%82%B4%E3%82%B7%E3%83%83%E3%82%AF%E3%83%87%E3%82%B3%E3%83%AC%E3%83%BC%E3%82%B7%E3%83%A7%E3%83%B3.html
+- id: ev:イルミネーションスターズ:2018-04-26:Light up the illumination
+  kind: イベントシナリオ
+  name: Light up the illumination
+  date: '2018-04-26'
+  tags:
+  - イルミネーションスターズ
+  image_url: https://brilliant.avalon-studio.work/illumination-stars/mano/%E3%83%88%E3%83%AA%E3%83%97%E3%83%AB%E3%82%A4%E3%83%AB%E3%83%9F%E3%83%8D%E3%83%BC%E3%82%B7%E3%83%A7%E3%83%B3.html
+- id: sc:三峰結華:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 三峰結華
+- id: sc:八宮めぐる:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 八宮めぐる
+- id: sc:園田智代子:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 園田智代子
+- id: sc:大崎甘奈:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 大崎甘奈
+- id: sc:大崎甜花:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 大崎甜花
+- id: sc:小宮果穂:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 小宮果穂
+- id: sc:幽谷霧子:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 幽谷霧子
+- id: sc:月岡恋鐘:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 月岡恋鐘
+- id: sc:有栖川夏葉:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 有栖川夏葉
+- id: sc:杜野凛世:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 杜野凛世
+- id: sc:桑山千雪:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 桑山千雪
+- id: sc:櫻木真乃:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 櫻木真乃
+- id: sc:田中摩美々:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 田中摩美々
+- id: sc:白瀬咲耶:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 白瀬咲耶
+- id: sc:西城樹里:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 西城樹里
+- id: sc:風野灯織:2018-04-24:W.I.N.G.
+  kind: プロデュースシナリオ
+  name: W.I.N.G.
+  date: '2018-04-24'
+  tags:
+  - 風野灯織

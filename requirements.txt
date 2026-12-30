@@ -1,0 +1,5 @@
+PyYAML>=6.0
+Pillow>=10.0
+
+# Excel からの移行スクリプト（python -m pipeline.migrate_from_excel）を使う場合だけ、
+# 追加で openpyxl を入れてください（任意）: pip install openpyxl

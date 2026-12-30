@@ -41,6 +41,11 @@ body {
 }
 .wrap { max-width: 1120px; margin: 0 auto; padding-inline: 20px; padding-block: 0 64px; }
 :focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; }
+/* 見た目は隠すが、キーボードでは操作できる */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+label:has(input.sr-only) { position: relative; }
+label:has(input.sr-only:focus-visible) { outline: 3px solid var(--pink); outline-offset: 2px; }
+label.shot-file:focus-within { outline: 3px solid var(--pink); outline-offset: 2px; }
 .empty { padding: 48px 0; text-align: center; color: var(--muted); }
 
 /* 枠と厚み（ゲームのボタン・面の共通の作り） */
@@ -153,7 +158,7 @@ select {
 .dd[open] summary svg { transform: rotate(180deg); }
 .dd .panel {
   position: absolute; z-index: 20; top: calc(100% + 10px); left: 0; width: min(560px, 100%);
-  display: flex; flex-wrap: wrap; gap: 6px; padding: 14px;
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 14px; max-height: 60vh; overflow: auto;
   background: var(--panel); border: 2px solid var(--frame); border-radius: 10px; box-shadow: 0 3px 0 var(--frame-dk), 0 14px 30px -12px rgba(75, 65, 85, .4);
 }
 .dd .panel.wide { width: min(780px, 100%); flex-direction: column; flex-wrap: nowrap; gap: 8px; max-height: min(60vh, 520px); overflow: auto; }
@@ -228,14 +233,17 @@ footer a { color: var(--ink); }
 footer .contact { display: block; margin-top: 6px; }
 
 /* ===== 7b. スクショで探す ============================================== */
-.shot { border: 2px dashed var(--frame); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; }
+.shot {
+  margin-top: 14px; background: var(--panel); border: 2px dashed var(--frame); border-radius: 8px; padding: 12px 14px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+}
 .shot.over { border-color: var(--pink); }
 .shot-head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
 .shot-head p { margin: 0; font-size: 13px; color: var(--muted); }
 .shot-file { justify-self: start; cursor: pointer; }
-#shotPreview { max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border-radius: 3px; }
+#shotPreview { justify-self: start; max-width: 100%; height: auto; cursor: crosshair; touch-action: none; border-radius: 3px; }
 .shot-result { font-size: 13px; display: grid; gap: 8px; }
-.shot-hit { font: inherit; text-align: left; display: flex; gap: 10px; align-items: baseline; padding: 6px 14px; border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
+.shot-hit { font: inherit; text-align: left; display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 6px 14px; border-radius: 6px; background: var(--panel); color: var(--ink); cursor: pointer; }
 .shot-hit:hover { border-color: var(--pink); }
 .shot-hit b { min-width: 3em; color: var(--pink); }
 .shot-hit small { color: var(--muted); }
@@ -252,6 +260,8 @@ footer .contact { display: block; margin-top: 6px; }
   .rail { position: static; }   /* 絞り込み欄が画面を覆わないように固定しない */
   .chip { font-size: 12px; padding: 4px 9px; }
   .count { margin-left: 0; }
+  .shot { padding: 10px; }
+  .shot-head { flex-wrap: wrap; justify-content: flex-end; }
   /* 種別は折り返すので、スマホではつなげずに並べる */
   #kinds { gap: 6px; }
   #kinds .chip, #kinds .lbl + .chip, #kinds .chip:last-child { border-radius: 6px; margin-left: 0; }

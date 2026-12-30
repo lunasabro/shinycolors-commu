@@ -21,6 +21,7 @@ let COLLECTIONS = [];
 /* ===== 状態 ============================================================ */
 
 const initialState = () => ({
+  pin: null, // focus() で指定された行。一覧の先頭に出す
   q: "", charas: [], match: "any", year: "", sort: "desc",
   kinds: new Set(), rars: new Set(), colls: new Set(),
   must: false, withUnit: true, shown: PAGE,
@@ -33,8 +34,14 @@ let sheets = {};
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const stars = (n) => `${"★".repeat(n)}<i>${"★".repeat(5 - n)}</i>`;
-function update(fn) { fn(); st.shown = PAGE; render(); }
+const stars = (n) => {
+  const k = Math.max(0, Math.min(5, Math.floor(Number(n) || 0)));
+  return `${"★".repeat(k)}<i>${"★".repeat(5 - k)}</i>`;
+};
+// 検索用の正規化：全角・半角、大文字・小文字、カタカナ・ひらがなの違いをなくす
+const norm = (s) => String(s).normalize("NFKC").toLowerCase()
+  .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+function update(fn) { st.pin = null; fn(); st.shown = PAGE; render(); }
 
 /* ===== データ読み込み ================================================= */
 
@@ -44,9 +51,12 @@ function load(data) {
   UNITS = meta.units || {};
   UNIT_OF = Object.fromEntries(Object.entries(UNITS).flatMap(([u, ms]) => ms.map((m) => [m, u])));
   COLLECTIONS = meta.collections || [];
+  // data.json にある色・ロゴを優先し、無いものはこのファイルの定義を使う
+  Object.assign(IDOL_COLOR, meta.idol_colors);
+  Object.assign(UNIT_LOGO, meta.unit_logos);
   // 各行は配列。並びは data.cols に書いてある（scripts/build_data.py の COLS）
   rows = data.rows.map((a) => Object.fromEntries(data.cols.map((c, i) => [c, a[i]])));
-  rows.forEach((r) => { r.hay = [...r.tags, r.name, ...r.coll].join(" ").toLowerCase(); });
+  rows.forEach((r) => { r.hay = norm([...r.tags, r.name, ...r.coll].join(" ")); });
   renderStamp(meta);
   renderPalette();
   buildControls();
@@ -68,7 +78,7 @@ function charaOk(r) {
 }
 
 function filtered() {
-  const words = st.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const words = norm(st.q).trim().split(/\s+/).filter(Boolean);
   const out = rows.filter((r) =>
     (!st.kinds.size || st.kinds.has(r.kind)) &&
     (!st.rars.size || st.rars.has(r.rarity)) &&
@@ -86,6 +96,8 @@ function filtered() {
   } else {
     out.sort((a, b) => byDate(a, b, st.sort === "desc" ? -1 : 1));
   }
+  const i = out.indexOf(st.pin);
+  if (i > 0) out.unshift(...out.splice(i, 1));
   return out;
 }
 
@@ -159,7 +171,7 @@ function itemHtml(r) {
     (r.rarity ? `<span class="rar">${esc(r.rarity)}</span>` : "<span></span>") +
     `<span class="kind" style="--c:var(${kindColor})">${esc(r.kind.replace("アイドル", ""))}</span>`;
   // 日付順のときは見出しに年月があるので月日だけ。必読度順のときは年も出す
-  const date = !r.date ? "—" : st.sort.startsWith("must") ? r.date.replace(/-/g, "/") : r.date.slice(5).replace("-", "/");
+  const date = !r.date ? "—" : r === st.pin || st.sort.startsWith("must") ? r.date.replace(/-/g, "/") : r.date.slice(5).replace("-", "/");
   const band = stripe([...new Set(r.tags.flatMap(colorsOf))]);
   return `<div class="item" style="--band:${band}">` +
     `<span class="d">${date}</span>${thumb(r)}` +
@@ -168,6 +180,7 @@ function itemHtml(r) {
 }
 
 function groupOf(r) {
+  if (r === st.pin) return { key: "pin", label: "指定のコミュ" };
   if (st.sort.startsWith("must")) {
     return r.must ? { key: `m${r.must}`, label: `必読度 ${"★".repeat(r.must)}` } : { key: "m0", label: "必読度なし" };
   }
@@ -341,17 +354,33 @@ document.querySelectorAll("details.dd").forEach((d) => d.addEventListener("toggl
 
 /* ===== ほかのファイルから使う入口（shot-search.js） ===================== */
 
+// 固定されている絞り込み欄に隠れない位置までスクロールする
+function scrollBelowRail(el) {
+  const rail = document.querySelector(".rail");
+  const offset = getComputedStyle(rail).position === "sticky" ? rail.offsetHeight : 0;
+  window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - offset - 8, behavior: "smooth" });
+}
+
+// スクショ検索パネルの開閉に合わせて、開くボタンの状態を更新し、開いたらパネルを見える位置へ
+new MutationObserver(() => {
+  const open = !$("shot").hidden;
+  $("shotOpen").setAttribute("aria-expanded", open);
+  if (open) scrollBelowRail($("shot"));
+}).observe($("shot"), { attributes: true, attributeFilter: ["hidden"] });
+
 const keyOf = (r) => `${r.kind}|${r.name}|${r.date}`;
 window.commuSite = {
-  // 「種別|名前|実装日」から行を引く
-  rowByKey: (key) => rows.find((r) => keyOf(r) === key),
-  // その行だけが出るように絞り込んで、一覧へ移る
+  // id から行を引く。見つからなければ以前の「種別|名前|実装日」でも引く
+  rowByKey: (key) => rows.find((r) => r.id === key) || rows.find((r) => keyOf(r) === key),
+  // その行が先頭に出るように絞り込んで、一覧へ移る
   focus(key) {
     const r = this.rowByKey(key);
-    if (!r) return;
+    if (!r) return false;
     closeDropdowns();
-    update(() => { st = initialState(); st.q = r.name; st.charas = [...r.tags]; st.match = "all"; st.withUnit = false; });
-    $("list").scrollIntoView({ behavior: "smooth", block: "start" });
+    update(() => { st = initialState(); st.pin = r; st.q = r.name; st.charas = [...r.tags]; st.match = "all"; st.withUnit = false; });
+    // 呼び出し側がパネルを閉じるなどしてレイアウトが変わったあとで位置を測る
+    requestAnimationFrame(() => scrollBelowRail($("list")));
+    return true;
   },
 };
 
@@ -360,7 +389,8 @@ window.commuSite = {
 fetch("data.json", { cache: "no-store" })
   .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
   .then(load)
-  .catch(() => {
+  .catch((err) => {
+    console.error(err);
     $("list").innerHTML = '<p class="empty">データを読み込めませんでした。ページを再読み込みしてください。</p>';
     $("stamp").textContent = "";
   });

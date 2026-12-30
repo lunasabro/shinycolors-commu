@@ -3,39 +3,72 @@
 シャニマスのコミュがあるカード・イベント・シナリオの一覧ページ。
 https://lunasabro.github.io/shinycolors-commu/
 
-元データは作成者の総覧 Excel（OneDrive の cowork フォルダ）。毎週日曜 23:59 に、wiki などから新しいカードを Excel に足し、このリポジトリの `data.json` を作り直して公開する。手順は [RUNBOOK.md](RUNBOOK.md)。
+## 仕組み
+
+正本は `data/` の YAML。毎週日曜 23:59（JST）に GitHub Actions が次の処理をして、変更があればプルリクエストを作る。マージするとサイトに反映される。
+
+1. wiki・BRILLI@NT・シャニマスギャラリーから情報を取得する
+2. `data/cards.yaml` に新しいカードを足し、区分とカードページを補う
+3. 新しいカードの画像を `sprites/` に追加する
+4. `data.json` を作り直して検証する
+
+イベントとシナリオ、必読度は手で書く。手順は [RUNBOOK.md](RUNBOOK.md)。
 
 ## 中身
 
 ```
 index.html            ページの骨組み
-assets/app.js         一覧の表示と絞り込み（data.json を読む）、トップの動画、イメージカラー
-assets/shot-search.js 「スクショで探す」（台詞を読み取って commu_index.json と照らし合わせる）
-assets/style.css      見た目
-assets/media/         トップの動画と静止画
-assets/logos/         ユニットロゴ（公式サイトのもの。余白を切った webp）
-data.json             表示データ（scripts/build_data.py が生成。手で直さない）
-commu_index.json      スクショ検索の索引（scripts/build_commu_index.py が生成。本文は入っていない）
+assets/
+  app.js              一覧の表示と絞り込み（data.json を読む）
+  shot-search.js      「スクショで探す」（台詞を読み取って commu_index.json と照らし合わせる）
+  style.css           見た目
+  logos/              ユニットロゴ（公式サイトのもの。余白を切った webp）
+data/
+  cards.yaml          カード（週次更新が追記する）
+  scenarios.yaml      イベント・プロデュースシナリオ（手で書く）
+  curation.yaml       必読度などの手動指定（手で書く）
+  master.yaml         ユニット・イメージカラー・ロゴ・区分・種別の定義
+data.json             表示データ（生成物。手で直さない）
+commu_index.json      スクショ検索の索引（生成物。本文は入っていない）
+pipeline/
+  run_update.py       取得から検証までをまとめて実行する入口
+  fetch_sources.py    3サイトからの取得（html_dom.py で解析）
+  sync_catalog.py     cards.yaml の更新
+  build_sprites.py    画像の取得とスプライトの作成
+  build_site_data.py  data.json の生成
+  validate.py         正本・画像・生成物の検証
+  models.py           共通の定義と補助関数
+  migrate_from_excel.py  以前の Excel からの移行用（通常は使わない）
 sprites/
   sheets/*.webp       カード画像。240×135 を横10枚ずつ並べた1枚絵
-                      b* = BRILLI@NT、g* = シャニマスギャラリー（最初にまとめて作成）、n* = 毎週の追加分
   registry.json       カードページURL → 画像の位置
-extension/            コミュ記録（拡張機能）：読みながら台詞とタイトルを記録する。詳しくは extension/README.md
+tests/                データの整合性とパイプラインのテスト
+.github/workflows/
+  ci.yml              main への push と PR で検証・テスト・JS の構文チェック
+  weekly-update.yml   週次更新（手動実行もできる）
+extension/            コミュ記録（拡張機能）。詳しくは extension/README.md
 scripts/
-  common.py           ユニット構成・区分の一覧・表記ゆれの照合（サイトにも data.json 経由で渡る）
-  update_excel.py     Excel に新しいカードを足し、区分・カードページを補う
-  build_data.py       Excel から data.json を作る（画像の割り当てもここ）
-  xlsx_util.py        Excel の行の挿入・削除（リンクや書式も一緒にずらす）
-  collect.py          ブラウザで取ったデータをファイルに戻す
-  register_sprite.py  新しい画像を sprites/ に登録する
-  overrides.json      自動で決まらないイベント画像の手動指定
-  browser/*.js        ブラウザで実行する取得用スクリプト（wiki・BRILLI@NT・シャニマスギャラリー）
-  commu_text.py       コミュのログ画像から本文を読み取る（本文は作成者のPCにだけ置く）
+  commu_text.py       コミュのログ画像から本文を読み取る
   build_commu_index.py 本文からスクショ検索の索引を作る
+  common.py           上の2つが使う補助
   ocr/                文字読み取り（Tesseract.js）。使う前に `npm install`
 ```
 
-- 動かすのに必要なもの: Python 3.10+、`pip install openpyxl pillow`
+## ローカルで動かす
+
+Python 3.12（Actions と同じ版）で、リポジトリのルートから実行する。Node.js があると、索引のハッシュ照合テストも実行される。
+
+```sh
+pip install -r requirements.txt
+
+python -m pipeline.run_update --dry-run   # 書き換えずに、更新内容を確認する
+python -m pipeline.run_update             # 更新する
+python -m pipeline.validate               # 検証
+python -m unittest discover -s tests -v   # テスト
+```
+
+## 公開する範囲と権利
+
 - コミュの本文は公開しない。リポジトリにも入れない。サイトに置くのは、台詞を3文字ずつ区切って値に変えた索引だけ。
-- Excel の G列（メモ）は公開しない。data.json に入るのは必読度まで。
-- 画像・動画の権利は BANDAI NAMCO Entertainment Inc. に帰属します。
+- 必読度は作成者の主観。
+- 画像の権利は BANDAI NAMCO Entertainment Inc. に帰属します。

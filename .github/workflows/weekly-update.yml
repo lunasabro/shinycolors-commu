@@ -1,0 +1,105 @@
+name: Weekly update
+
+on:
+  schedule:
+    - cron: "59 14 * * 0" # 毎週日曜 23:59 JST
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: リポジトリを書き換えず、レポートだけ作る
+        type: boolean
+        default: false
+      window_days:
+        description: 追加対象の日数（all で全期間）
+        type: string
+        default: "30"
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: weekly-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      TZ: Asia/Tokyo # data.json の更新日とコミット名を日本時間にする
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run update
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          WINDOW_DAYS: ${{ inputs.window_days }}
+        run: |
+          args=(--report-md work/update_report.md)
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ -n "$WINDOW_DAYS" ]; then args+=(--window-days "$WINDOW_DAYS"); fi
+          python -m pipeline.run_update "${args[@]}"
+
+      - name: Write job summary
+        if: always()
+        run: |
+          if [ -f work/update_report.md ]; then
+            cat work/update_report.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "更新レポートは作られませんでした。ログを確認してください。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      # PR は main から実行したときだけ作る（別ブランチの変更が PR に混ざらないように）
+      - name: Detect changes
+        id: changes
+        if: ${{ !inputs.dry_run && github.ref == 'refs/heads/main' }}
+        run: |
+          status="$(git status --porcelain -- data data.json sprites)"
+          if [ -n "$status" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "変更がないため、PR は作りません。" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Run tests
+        if: steps.changes.outputs.changed == 'true'
+        run: python -m unittest discover -s tests -v
+
+      - name: Create or update pull request
+        if: steps.changes.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          BRANCH: auto/weekly-update
+        run: |
+          title="総覧を更新（$(date +%F)）"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add -A -- data data.json sprites
+          git commit -m "$title"
+          git push --force origin "$BRANCH"
+
+          # PR 本文の上限（65536文字）に収める
+          python - <<'PY'
+          from pathlib import Path
+          text = Path("work/update_report.md").read_text(encoding="utf-8")
+          if len(text) > 60000:
+              text = text[:60000] + "\n\n…長いため省略しました。全文は実行結果の Summary にあります。\n"
+          Path("work/pr_body.md").write_text(text, encoding="utf-8")
+          PY
+
+          number="$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')"
+          if [ -n "$number" ]; then
+            gh pr edit "$number" --title "$title" --body-file work/pr_body.md
+          else
+            gh pr create --base main --head "$BRANCH" --title "$title" --body-file work/pr_body.md
+          fi
