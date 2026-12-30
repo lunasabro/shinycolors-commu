@@ -41,6 +41,7 @@ const stars = (n) => {
 // 検索用の正規化：全角・半角、大文字・小文字、カタカナ・ひらがなの違いをなくす
 const norm = (s) => String(s).normalize("NFKC").toLowerCase()
   .replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+const queryWords = () => norm(st.q).trim().split(/\s+/).filter(Boolean);
 function update(fn) { st.pin = null; fn(); st.shown = PAGE; render(); }
 
 /* ===== データ読み込み ================================================= */
@@ -56,7 +57,10 @@ function load(data) {
   Object.assign(UNIT_LOGO, meta.unit_logos);
   // 各行は配列。並びは data.cols に書いてある（scripts/build_data.py の COLS）
   rows = data.rows.map((a) => Object.fromEntries(data.cols.map((c, i) => [c, a[i]])));
-  rows.forEach((r) => { r.hay = norm([...r.tags, r.name, ...r.coll].join(" ")); });
+  rows.forEach((r) => {
+    r.episodes = Array.isArray(r.episodes) ? r.episodes : []; // [[ep, label, title], ...]
+    r.hay = norm([...r.tags, r.name, ...r.coll, ...r.episodes.flatMap(([, label, title]) => [title, label])].join(" "));
+  });
   renderStamp(meta);
   renderPalette();
   buildControls();
@@ -78,7 +82,7 @@ function charaOk(r) {
 }
 
 function filtered() {
-  const words = norm(st.q).trim().split(/\s+/).filter(Boolean);
+  const words = queryWords();
   const out = rows.filter((r) =>
     (!st.kinds.size || st.kinds.has(r.kind)) &&
     (!st.rars.size || st.rars.has(r.rarity)) &&
@@ -158,6 +162,20 @@ function thumb(r) {
   return `<span class="th" role="img" aria-label="${label}" style="${style}"></span>`;
 }
 
+// 収録コミュの折りたたみ一覧。検索語がタイトルに当たった話は強調して、開いた状態にする
+function episodesHtml(r) {
+  if (!r.episodes.length) return "";
+  const words = queryWords();
+  let epHit = false;
+  const items = r.episodes.map(([ep, label, title]) => {
+    const t = norm(title), hit = words.some((w) => t.includes(w));
+    if (hit) epHit = true;
+    return `<li${hit ? ' class="hit"' : ""} data-ep-id="${esc(r.id)}#${esc(ep)}">` +
+      `<span class="ep-lbl">${esc(label)}</span><span class="ep-ttl">${esc(title)}</span></li>`;
+  }).join("");
+  return `<details class="eps"${epHit ? " open" : ""}><summary>収録コミュ（全${r.episodes.length}話）</summary><ul class="ep-list">${items}</ul></details>`;
+}
+
 function itemHtml(r) {
   const kindColor = (KINDS.find((k) => k[0] === r.kind) || [, "--k-scenario"])[1];
   const tags = r.tags.map((t) =>
@@ -175,7 +193,7 @@ function itemHtml(r) {
   const band = stripe([...new Set(r.tags.flatMap(colorsOf))]);
   return `<div class="item" style="--band:${band}">` +
     `<span class="d">${date}</span>${thumb(r)}` +
-    `<span class="card"><span class="tgs">${tags}</span><span class="nm">${esc(r.name)}</span>${sub}</span>` +
+    `<div class="card"><span class="tgs">${tags}</span><span class="nm">${esc(r.name)}</span>${sub}${episodesHtml(r)}</div>` +
     `<span class="tags">${badges}</span></div>`;
 }
 

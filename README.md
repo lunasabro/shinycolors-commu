@@ -12,6 +12,8 @@ https://lunasabro.github.io/shinycolors-commu/
 3. 新しいカードの画像を `sprites/` に追加する
 4. `data.json` を作り直して検証する
 
+あわせて、wiki の各ページから各話タイトル（エピソード一覧）を少しずつ（週に最大 15 ページ）集めて `data/episodes.yaml` に保存する。サイトでは各行の「収録コミュ」に表示され、話タイトルでも検索できる。
+
 イベントとシナリオ、必読度は手で書く。手順は [RUNBOOK.md](RUNBOOK.md)。
 
 ## 中身
@@ -28,12 +30,14 @@ data/
   scenarios.yaml      イベント・プロデュースシナリオ（手で書く）
   curation.yaml       必読度などの手動指定（手で書く）
   master.yaml         ユニット・イメージカラー・ロゴ・区分・種別の定義
+  episodes.yaml       各話タイトル（取得すると作られる）
 data.json             表示データ（生成物。手で直さない）
 commu_index.json      スクショ検索の索引（生成物。本文は入っていない）
 pipeline/
   run_update.py       取得から検証までをまとめて実行する入口
   fetch_sources.py    3サイトからの取得（html_dom.py で解析）
   sync_catalog.py     cards.yaml の更新
+  fetch_episodes.py   各話タイトルの増分取得
   build_sprites.py    画像の取得とスプライトの作成
   build_site_data.py  data.json の生成
   validate.py         正本・画像・生成物の検証
@@ -63,6 +67,7 @@ pip install -r requirements.txt
 
 python -m pipeline.run_update --dry-run   # 書き換えずに、更新内容を確認する
 python -m pipeline.run_update             # 更新する
+python -m pipeline.run_update --fetch-episodes 15  # 各話タイトルも集める
 python -m pipeline.validate               # 検証
 python -m unittest discover -s tests -v   # テスト
 ```

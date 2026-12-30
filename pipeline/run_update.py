@@ -5,12 +5,14 @@
   python -m pipeline.run_update --dry-run --report-md report.md  # 書き換えずに確認
   python -m pipeline.run_update --from-cache work                # 取得済みのキャッシュから
   python -m pipeline.run_update --offline                        # 正本から data.json を作り直すだけ
+  python -m pipeline.run_update --fetch-episodes 15              # 未取得の各話タイトルも集める
 
 検証エラーや途中の失敗があれば終了コード 1（レポートはその場合も書き出す）。
 失敗しても、そこまでに書いたファイルは戻さない。
 
 --dry-run はリポジトリを一時フォルダに写して同じ手順を実行するので、検証の対象は更新後の内容になる。
 情報の取得（--from-cache なしの場合）は行うが、画像はダウンロードしない。
+--fetch-episodes は --from-cache でも wiki にアクセスする（--offline では実行しない）。
 """
 import argparse
 import re
@@ -21,8 +23,9 @@ from pathlib import Path
 
 from .build_site_data import build_site_data
 from .build_sprites import build_sprites
+from .fetch_episodes import _non_negative, fetch_episodes
 from .fetch_sources import fetch_all, load_cache
-from .models import ROOT, atomic_write_text, dump_json, load_json
+from .models import ROOT, atomic_write_text, dump_json, load_json, load_master
 from .sync_catalog import _window, sync_catalog
 from .validate import check_row_drop, validate_all
 
@@ -84,6 +87,23 @@ def _update(root, a, result):
             for f in sprites["failed"]:
                 result["warnings"].append(f"画像を取得できません: {f['link']}（{f['reason']}）")
 
+    # 各話タイトルの増分取得（同期で増えた行も対象。失敗しても更新は続ける）
+    if a.fetch_episodes > 0:
+        if a.offline:
+            result["warnings"].append("--offline のため、エピソードは取得していません")
+        else:
+            try:
+                got = result["episodes"] = fetch_episodes(
+                    data_dir, limit=a.fetch_episodes, delay=a.episodes_delay, dry_run=a.dry_run,
+                    master=load_master(data_dir / "master.yaml"))
+            except Exception as e:
+                result["warnings"].append(f"エピソードの取得に失敗しました: {type(e).__name__}: {e}")
+            else:
+                if got["aborted"]:
+                    result["warnings"].append("429 が続くため、エピソードの取得を中断しました")
+                if got["interrupted"]:
+                    result["warnings"].append("エピソードの取得が中断されました")
+
     # 4. data.json
     prev = load_json(data_json)
     data, report = build_site_data(data_dir=data_dir, registry_path=registry_path, wiki=wiki,
@@ -106,7 +126,7 @@ def _update(root, a, result):
 
 def run(a):
     """更新と検証を行い、結果の dict を返す。"""
-    result = dict(dry_run=a.dry_run, sync=None, sprites=None, sprites_skipped=0, rows=None,
+    result = dict(dry_run=a.dry_run, sync=None, sprites=None, sprites_skipped=0, episodes=None, rows=None,
                   data_changed=None, errors=[], warnings=[])
     root = Path(a.root).resolve()
     with tempfile.TemporaryDirectory(prefix="run_update_") as tmp:
@@ -179,6 +199,19 @@ def render_markdown(result):
                      f"失敗 {len(sprites['failed'])}件 / 新しいシート: {sheets}")
     lines.append("")
 
+    episodes = result["episodes"]
+    if episodes is not None:
+        lines += ["## エピソード増分取得", "",
+                  f"取得 {len(episodes['saved'])}件 / 追加 {episodes['episodes_added']}話 / "
+                  f"各話なし {len(episodes['empty'])}件 / 失敗 {len(episodes['failed'])}件 / "
+                  f"上限超えで未着手 {episodes['remaining']}件", "",
+                  f"429 による中断: {'あり' if episodes['aborted'] else 'なし'}", ""]
+        if result["dry_run"]:
+            lines += ["dry-run のため data/episodes.yaml には保存していません。", ""]
+        for key, title in (("empty", "各話が見つからないページ"), ("failed", "取得に失敗したページ")):
+            if episodes[key]:
+                lines += _section(title, episodes[key], 3)
+
     if sync is not None:
         for key, title in (("fuzzy_candidates", "似た名前の登録済みカード（要確認）"),
                            ("fuzzy_matches", "近似一致で対応づけたカード（要確認）"),
@@ -211,6 +244,10 @@ def main(argv=None):
     ap.add_argument("--allow-row-drop", action="store_true", help="行数が5%%を超えて減っても data.json を書く")
     ap.add_argument("--dry-run", action="store_true", help="リポジトリを書き換えない")
     ap.add_argument("--report-md", metavar="PATH", help="Markdown レポートの出力先")
+    ap.add_argument("--fetch-episodes", type=_non_negative(int), default=0, metavar="N",
+                    help="未取得の各話タイトルを最大 N ページ集める（既定: 0 で取得しない）")
+    ap.add_argument("--episodes-delay", type=_non_negative(float), default=4.0, metavar="SEC",
+                    help="エピソード取得のリクエスト間隔の秒数（既定: 4.0）")
     a = ap.parse_args(argv)
 
     result = run(a)

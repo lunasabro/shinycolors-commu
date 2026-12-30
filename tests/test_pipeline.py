@@ -217,11 +217,11 @@ class ParseWikiTest(unittest.TestCase):
         self.assertEqual(reflect, "2026-12-20")
         self.assertEqual(cards, [
             dict(kind="S", rarity="SSR", name="夢の約束", idol=MANO, date="2026-12-01",
-                 commu=5, gacha="トワコレ", get="ガシャ"),
+                 commu=5, gacha="トワコレ", get="ガシャ", wiki_url=""),
             dict(kind="S", rarity="SSR", name="空", idol=MANO, date="2026-11-01",
-                 commu=None, gacha="", get="シナリオ"),
+                 commu=None, gacha="", get="シナリオ", wiki_url=""),
             dict(kind="S", rarity="SR", name="星", idol=HIORI, date="2025-01-31",
-                 commu=None, gacha="", get=""),
+                 commu=None, gacha="", get="", wiki_url=""),
         ])
 
     def test_list_without_reflect_date(self):
@@ -513,6 +513,11 @@ class SiteFixture(TempDirTestCase):
             models.dump_yaml(obj, self.root / "data" / f"{name}.yaml")
         models.dump_json(self.registry, self.root / "sprites" / "registry.json")
 
+    def save_episodes(self, parent_id, *eps):
+        """episodes.yaml に1件分を書く。eps は (ep, label, title)。"""
+        entry = {"episodes": [dict(ep=ep, label=label, title=title) for ep, label, title in eps]}
+        models.dump_yaml({parent_id: entry}, self.root / "data" / "episodes.yaml")
+
     def build(self, **kwargs):
         return build_site_data(data_dir=self.root / "data",
                                registry_path=self.root / "sprites" / "registry.json", **kwargs)
@@ -538,6 +543,21 @@ class BuildSiteDataTest(SiteFixture):
         self.assertEqual(report["orphan_curation"], [])
         dates = [r[data["cols"].index("date")] for r in data["rows"]]
         self.assertEqual(dates, sorted(dates, reverse=True))
+
+    def test_episodes_column(self):
+        self.save_episodes(self.cards[0]["id"], ("ep01", "第1話", "朝の光"), ("ep02", "True End", "約束"))
+        data, report = self.build(today="2026-12-30")
+        self.assertIn("episodes", data["cols"])
+        rows = self.rows_by_name(data)
+        self.assertEqual(rows["夢の約束"]["episodes"],
+                         [["ep01", "第1話", "朝の光"], ["ep02", "True End", "約束"]])
+        self.assertEqual(rows["星"]["episodes"], [])
+        self.assertEqual((report["episode_entries"], report["episodes"]), (1, 2))
+
+    def test_without_episodes_yaml(self):
+        data, report = self.build(today="2026-12-30")
+        self.assertTrue(all(r["episodes"] == [] for r in self.rows_by_name(data).values()))
+        self.assertEqual((report["episode_entries"], report["episodes"]), (0, 0))
 
     def test_event_image_from_reward(self):
         wiki = {"cards": [wiki_card("夢の約束", get="シナリオ")], "support_reflect": "2026-12-20"}
@@ -587,6 +607,19 @@ class ValidateTest(SiteFixture):
     def test_valid_fixture(self):
         self.write_data_json()
         self.assertEqual(validate_all(self.root), ([], []))
+
+    def test_valid_episodes(self):
+        self.save_episodes(self.cards[0]["id"], ("ep01", "第1話", "朝の光"))
+        self.write_data_json()
+        self.assertEqual(validate_all(self.root), ([], []))
+
+    def test_episodes_orphan_parent_id(self):
+        self.save_episodes("s:存在しない:2000-01-01:x", ("ep01", "第1話", "朝の光"))
+        self.assert_error("episodes.yaml", "対応する行がない id", "s:存在しない")
+
+    def test_episodes_duplicate_ep(self):
+        self.save_episodes(self.cards[0]["id"], ("ep01", "第1話", "朝の光"), ("ep01", "第2話", "約束"))
+        self.assert_error("episodes.yaml", "ep が重複", "ep01")
 
     def test_duplicate_id(self):
         self.cards.append(copy.deepcopy(self.cards[0]))

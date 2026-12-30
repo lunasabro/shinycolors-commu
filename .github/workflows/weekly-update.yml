@@ -13,6 +13,10 @@ on:
         description: 追加対象の日数（all で全期間）
         type: string
         default: "30"
+      fetch_episodes:
+        description: 各話タイトルを取得する最大ページ数（0 で取得しない）
+        type: string
+        default: "15"
 
 permissions:
   contents: write
@@ -43,10 +47,12 @@ jobs:
         env:
           DRY_RUN: ${{ inputs.dry_run }}
           WINDOW_DAYS: ${{ inputs.window_days }}
+          FETCH_EPISODES: ${{ inputs.fetch_episodes || '15' }} # schedule では inputs が空
         run: |
           args=(--report-md work/update_report.md)
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ -n "$WINDOW_DAYS" ]; then args+=(--window-days "$WINDOW_DAYS"); fi
+          args+=(--fetch-episodes "$FETCH_EPISODES" --episodes-delay 5.0)
           python -m pipeline.run_update "${args[@]}"
 
       - name: Write job summary

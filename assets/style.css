@@ -212,6 +212,19 @@ select {
 .card .sub2 { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; margin-top: 3px; }
 .coll { font-size: 11.5px; font-weight: 700; color: var(--muted); border: 1.5px solid var(--frame); padding: 0 8px; border-radius: 4px; white-space: nowrap; }
 
+/* 収録コミュ（話タイトル）の折りたたみ */
+.eps { margin-top: 4px; font-size: 13px; }
+.eps summary { width: fit-content; cursor: pointer; font-size: 12px; font-weight: 700; color: var(--muted); user-select: none; }
+.eps summary:hover { color: var(--ink); }
+.ep-list { list-style: none; margin: 4px 0 0; padding: 2px 0 0; border-top: 1.5px dashed var(--frame); }
+.ep-list li { display: flex; gap: 8px; align-items: baseline; padding: 1px 6px; border-radius: 4px; }
+.ep-lbl { flex: 0 0 5.2em; font-size: 11.5px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ep-ttl { min-width: 0; overflow-wrap: anywhere; }
+.ep-list li.hit { background: color-mix(in srgb, var(--pink) 16%, transparent); box-shadow: inset 3px 0 0 var(--pink); font-weight: 700; }
+.ep-list li.hit .ep-lbl { color: var(--ink); }
+/* 開いた行は縦に伸びるので、日付・画像・バッジは上にそろえる */
+.item:has(.eps[open]) { align-items: start; }
+
 /* 右端：必読度 | レア | 種別 を固定幅の列に */
 .tags { display: grid; grid-template-columns: 5.6em 3em 9.4em; gap: 6px; align-items: center; justify-items: center; font-size: 12px; }
 .must { letter-spacing: 1px; color: var(--pink); white-space: nowrap; }
@@ -275,6 +288,9 @@ footer .contact { display: block; margin-top: 6px; }
   .item .card { grid-column: 2 / -1; grid-row: 2; }
   .item .tags { grid-column: 2 / -1; grid-row: 3; justify-self: start; margin-top: 4px; font-size: 11px; grid-template-columns: auto auto auto; justify-items: start; }
   .item .tags > :empty { display: none; }
+  .ep-list li { gap: 6px; padding: 1px 4px; }
+  .ep-lbl { flex-basis: 4.4em; font-size: 10.5px; }
+  .ep-ttl { font-size: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

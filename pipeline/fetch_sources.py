@@ -35,16 +35,22 @@ MIN_GAMEDBS = 100
 GAMEDBS_MISS_LIMIT = 3   # 連続でこの回数 404・空ページなら打ち切る
 GAMEDBS_MAX_ID = 300     # 暴走防止
 
+MAX_RETRY_AFTER = 600    # これより長い Retry-After を指定されたら、待たずに諦める（秒）
+
 CACHE_FILES = {"wiki": "wiki.json", "brilliant": "brilliant.json", "gamedbs": "gamedbs.json"}
 
 
 class HttpError(RuntimeError):
-    """取得に失敗した。status は HTTP ステータス（通信エラーなら None）。"""
+    """取得に失敗した。status は HTTP ステータス（通信エラーなら None）。
 
-    def __init__(self, url, status, reason):
+    retry_after は 429 の Retry-After ヘッダの秒数（指定がなければ None）。
+    """
+
+    def __init__(self, url, status, reason, retry_after=None):
         super().__init__(f"取得に失敗しました: {url} ({status or '通信エラー'} {reason})")
         self.url = url
         self.status = status
+        self.retry_after = retry_after
 
 
 # ---- HTTP ------------------------------------------------------------------
@@ -56,10 +62,24 @@ def _encode_url(url):
     return quote(url, safe=":/?#[]@!$&'()*+,;=%~")
 
 
+def _retry_after_seconds(headers):
+    """Retry-After ヘッダの秒数。ないか秒数でなければ None。"""
+    value = str((headers.get("Retry-After") if headers else None) or "").strip()
+    return int(value) if re.fullmatch(r"[0-9]+", value) else None
+
+
+def retry_wait(status, attempt, retry_after=None):
+    """attempt 回目（0 始まり）の失敗のあと、再試行まで待つ秒数。"""
+    if status == 429:
+        return retry_after if retry_after is not None else max(15, 5 * (2 ** attempt))
+    return 2 ** attempt
+
+
 def http_get(url, timeout=20, retries=3, delay=0.3):
     """GET して本文を文字列で返す。
 
     2xx 以外は HttpError。通信エラー・408・429・5xx は指数バックオフで retries 回まで再試行する。
+    429 は Retry-After の秒数（なければ 15 秒以上）待つ。MAX_RETRY_AFTER を超える指定なら再試行しない。
     前のリクエストから delay 秒は空ける。
     """
     global _last_request
@@ -79,7 +99,8 @@ def http_get(url, timeout=20, retries=3, delay=0.3):
                 charset = res.headers.get_content_charset() or "utf-8"
             return body.decode(charset, errors="replace")
         except urllib.error.HTTPError as e:
-            error = HttpError(url, e.code, e.reason)
+            retry_after = _retry_after_seconds(e.headers) if e.code == 429 else None
+            error = HttpError(url, e.code, e.reason, retry_after)
             e.close()
             retryable = e.code in (408, 429) or e.code >= 500
         except (OSError, http.client.HTTPException) as e:  # URLError・タイムアウトは OSError
@@ -87,9 +108,9 @@ def http_get(url, timeout=20, retries=3, delay=0.3):
             retryable = True
         finally:
             _last_request = time.monotonic()
-        if not retryable or attempt == retries:
+        if not retryable or attempt == retries or (error.retry_after or 0) > MAX_RETRY_AFTER:
             raise error
-        time.sleep(2 ** attempt)
+        time.sleep(retry_wait(error.status, attempt, error.retry_after))
 
 
 def _meta_refresh_target(doc, base_url):
@@ -133,6 +154,16 @@ def _cells_of(tr):
     return [c for c in tr.children if c.tag in ("td", "th")]
 
 
+def _card_url(cell):
+    """カード名セルの最初のリンクの絶対URL。リンクなし・未作成（?）・ページ内リンクは ""。"""
+    a = cell.find("a")
+    href = a.attr("href").strip() if a else ""
+    if (not href or href.startswith("#") or a.text.strip() in ("?", "？")
+            or "cmd=edit" in href or "plugin=newpage" in href):
+        return ""
+    return _encode_url(urljoin(WIKI_BASE, href))
+
+
 def parse_wiki_list_html(html_text, kind):
     """アイドル一覧ページを解析する。kind は "P" か "S"。戻り値は (反映済みの日付, カードのリスト)。"""
     doc = parse_html(html_text)
@@ -162,7 +193,8 @@ def parse_wiki_list_html(html_text, kind):
         rarity = rm.group(1) if rm else ""
 
         for tr in rows[1:]:
-            c = [x.text.strip() for x in _cells_of(tr)]
+            cells = _cells_of(tr)
+            c = [x.text.strip() for x in cells]
             if not c or len(c) < len(header) - 1:
                 continue
 
@@ -178,7 +210,7 @@ def parse_wiki_list_html(html_text, kind):
                 "kind": kind, "rarity": rarity, "name": name.group(1).strip(),
                 "idol": _strip_spaces(name.group(2)).rstrip("?？"), "date": date,
                 "commu": int(commu) if re.fullmatch(r"[0-9]+", commu) else None,
-                "gacha": cell(i_gacha), "get": cell(i_get),
+                "gacha": cell(i_gacha), "get": cell(i_get), "wiki_url": _card_url(cells[0]),
             })
     return reflect, cards
 

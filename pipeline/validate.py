@@ -203,6 +203,44 @@ class _Checker:
             self.colls(f"{name}: {key}", value.get("coll_override"), master)
         return curation
 
+    # ---- episodes.yaml -----------------------------------------------------
+    def episodes(self, ids):
+        """任意のファイル。ないか空なら {}。"""
+        name = "data/episodes.yaml"
+        try:
+            episodes = load_yaml(self.root / name, {})
+        except Exception as e:
+            self.error(f"{name}: 読み込めません（{type(e).__name__}: {e}）")
+            return {}
+        if not isinstance(episodes, dict):
+            self.error(f"{name}: 最上位はマッピングにしてください")
+            return {}
+
+        for key, entry in episodes.items():
+            if ids is not None and key not in ids:
+                self.error(f"{name}: 対応する行がない id です: {key}")
+            items = entry.get("episodes") if isinstance(entry, dict) else None
+            if not isinstance(items, list) or not items:
+                self.error(f"{name}: {key} の episodes は空でないリストにしてください")
+                continue
+            seen = set()
+            for n, e in enumerate(items, 1):
+                where = f"{name}: {key} の{n}話目"
+                if not isinstance(e, dict):
+                    self.error(f"{where}: マッピングではありません: {e!r}")
+                    continue
+                if not _is_text(e.get("ep")):
+                    self.error(f"{where}: ep は空でない文字列にしてください: {e.get('ep')!r}")
+                elif e["ep"] in seen:
+                    self.error(f"{where}: ep が重複しています: {e['ep']}")
+                else:
+                    seen.add(e["ep"])
+                if not isinstance(e.get("label"), str):
+                    self.error(f"{where}: label は文字列にしてください: {e.get('label')!r}")
+                if not _is_text(e.get("title")):
+                    self.error(f"{where}: title は空でない文字列にしてください: {e.get('title')!r}")
+        return episodes
+
     # ---- sprites -----------------------------------------------------------
     def registry(self):
         """使える registry（sheets・images・cols）か None を返す。"""
@@ -250,7 +288,7 @@ class _Checker:
                 self.warn(f"registry.json にない画像 URL: {item_id}: {url}")
 
     # ---- data.json ---------------------------------------------------------
-    def data_json(self, ids, expected_rows, registry):
+    def data_json(self, ids, expected_rows, registry, has_episodes):
         name = "data.json"
         data = self.load(name, load_json, required=False)
         if data is None:
@@ -261,6 +299,9 @@ class _Checker:
             return
         cols, rows = data["cols"], data["rows"]
         missing = [c for c in COLS if c not in cols]
+        # エピソードが1件もないうちは、episodes 列を足す前に作った data.json も通す
+        if not has_episodes and "episodes" in missing:
+            missing.remove("episodes")
         if missing:
             self.error(f"{name}: 必須の列がありません: {', '.join(missing)}")
         if expected_rows is not None and len(rows) != expected_rows:
@@ -286,6 +327,14 @@ class _Checker:
             must = row.get("must")
             if must is not None and not (_is_int(must) and 1 <= must <= 5):
                 self.error(f"{where}: must は null か 1〜5 にしてください: {must!r}")
+            if "episodes" in row:
+                episodes = row["episodes"]
+                if not isinstance(episodes, list):
+                    self.error(f"{where}: episodes はリストにしてください: {episodes!r}")
+                else:
+                    for e in episodes:
+                        if not (isinstance(e, list) and len(e) == 3 and all(isinstance(v, str) for v in e)):
+                            self.error(f"{where}: episodes の要素は [ep, label, title] の文字列にしてください: {e!r}")
             img = row.get("img")
             if img is not None and registry is not None and not self.valid_ref(img, registry):
                 self.error(f"{where}: img がスプライトの範囲外か形式が不正です: {img!r}")
@@ -328,11 +377,12 @@ def validate_all(root=ROOT, check_data_json=True):
     ids = set(id_counts) if complete else None
 
     curation = c.curation(ids, master)
+    episodes = c.episodes(ids)
     registry = c.registry()
     if registry is not None:
         c.image_urls(scenarios, curation, registry)
     if check_data_json:
-        c.data_json(ids, len(cards) + len(scenarios) if complete else None, registry)
+        c.data_json(ids, len(cards) + len(scenarios) if complete else None, registry, bool(episodes))
     c.commu_index(id_counts if complete else None)
     return c.errors, c.warnings
 

@@ -22,7 +22,7 @@ from pathlib import Path
 from .models import (DATA_DIR, ROOT, best_match, dump_json, image_of, iso, load_json, load_master, load_yaml,
                      people_of, split_tags, to_date)
 
-COLS = ["id", "tags", "kind", "rarity", "name", "date", "must", "coll", "img"]
+COLS = ["id", "tags", "kind", "rarity", "name", "date", "must", "coll", "img", "episodes"]
 CARD_KINDS = ("プロデュースアイドル", "サポートアイドル")
 SCENARIO_KINDS = ("イベントシナリオ", "プロデュースシナリオ")
 EVENT = "イベントシナリオ"
@@ -101,9 +101,10 @@ def build_site_data(*, data_dir=DATA_DIR, registry_path=REGISTRY_PATH, wiki=None
     cards = _load_items(data_dir / "cards.yaml", CARD_KINDS)
     scenarios = _load_items(data_dir / "scenarios.yaml", SCENARIO_KINDS)
     curation = load_yaml(data_dir / "curation.yaml", {})
+    episodes_map = load_yaml(data_dir / "episodes.yaml", {})
     registry = _load_registry(registry_path)
     images = registry["images"]
-    report = dict(rows=0, images=0, event_from_reward=0, event_no_image=[],
+    report = dict(rows=0, images=0, episode_entries=0, episodes=0, event_from_reward=0, event_no_image=[],
                   unregistered_urls=[], orphan_curation=[])
 
     ids = set()
@@ -148,8 +149,14 @@ def build_site_data(*, data_dir=DATA_DIR, registry_path=REGISTRY_PATH, wiki=None
         if not img and x["kind"] == EVENT:
             report["event_no_image"].append(x["id"])
 
+        entry = episodes_map.get(x["id"])
+        episodes = [[e["ep"], e["label"], e["title"]] for e in entry["episodes"]] if entry else []
+        if episodes:
+            report["episode_entries"] += 1
+            report["episodes"] += len(episodes)
+
         row = dict(id=x["id"], tags=tags, kind=x["kind"], rarity=x.get("rarity") or "", name=x["name"],
-                   date=x["date"], must=must, coll=coll, img=img)
+                   date=x["date"], must=must, coll=coll, img=img, episodes=episodes)
         rows.append([row[c] for c in COLS])
 
     if not rows:
@@ -204,6 +211,7 @@ def main(argv=None):
 
     print(f"rows={report['rows']} images={report['images']} event_from_reward={report['event_from_reward']} "
           f"updated={data['meta']['updated']}")
+    print(f"エピソード登録: カード/シナリオ {report['episode_entries']}件 / 総話数 {report['episodes']}話")
     for label, key in (("画像のないイベント", "event_no_image"),
                        ("registry.json にない画像 URL", "unregistered_urls"),
                        ("対応する行がない curation", "orphan_curation")):
