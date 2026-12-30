@@ -8,7 +8,10 @@
 
 (() => {
   const TESS = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
-  const LANG = "https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@1.0.0/4.0.0_best_int";
+  // Worker と WASM 本体も版を固定する（index.html の CSP は cdn.jsdelivr.net を許可している）
+  const WORKER = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js";
+  const CORE = "https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1"; // フォルダを指すと、端末に合う版が選ばれる
+  const LANG ="https://cdn.jsdelivr.net/npm/@tesseract.js-data/jpn@1.0.0/4.0.0_best_int";
   const MIN_SCORE = 0.5; // 台詞の断片がこの割合以上一致したら候補に出す
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -113,12 +116,13 @@
         if (!window.Tesseract) {
           await new Promise((ok, ng) => {
             const s = document.createElement("script");
+            s.crossOrigin = "anonymous";
             s.src = TESS; s.onload = ok;
             s.onerror = () => { s.remove(); ng(new Error("tesseract.js を読み込めません")); };
             document.head.append(s);
           });
         }
-        return Tesseract.createWorker("jpn", 1, { langPath: LANG, gzip: true });
+        return Tesseract.createWorker("jpn", 1, { workerPath: WORKER, corePath: CORE, langPath: LANG, gzip: true });
       })().catch((e) => { workerPromise = null; throw e; });
     }
     return workerPromise;
@@ -152,8 +156,9 @@
     }
     status(res.hits.map((h) => {
       const r = site.rowByKey(h.key);
+      if (!r) return `<p class="note">${Math.round(h.score * 100)}% 一覧にないコミュです。ページを再読み込みしてください。</p>`;
       const title = (h.title ? `「${esc(h.title)}」` : "") + (h.choice ? `<small>選択肢「${esc(h.choice)}」のあと</small>` : "");
-      const label = r ? `${title}【${esc(r.name)}】${esc(r.tags.join("・"))}　<small>${esc(r.kind)}・${esc(r.date)}</small>` : esc(h.key);
+      const label = `${title}【${esc(r.name)}】${esc(r.tags.join("・"))}　<small>${esc(r.kind)}・${esc(r.date)}</small>`;
       return `<button type="button" class="shot-hit" data-key="${esc(h.key)}"><b>${Math.round(h.score * 100)}%</b>${label}</button>`;
     }).join(""));
   }

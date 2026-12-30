@@ -33,7 +33,7 @@ let sheets = {};
 /* ===== 小道具 ========================================================== */
 
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const stars = (n) => {
   const k = Math.max(0, Math.min(5, Math.floor(Number(n) || 0)));
   return `${"★".repeat(k)}<i>${"★".repeat(5 - k)}</i>`;
@@ -64,7 +64,78 @@ function load(data) {
   renderStamp(meta);
   renderPalette();
   buildControls();
+  restoreFromUrl();
+  loaded = true;
   render();
+}
+
+/* ===== URL との同期 ==================================================== */
+
+const SORTS = ["desc", "asc", "mustdesc", "mustasc"];
+const URL_KEYS = ["q", "charas", "match", "withUnit", "year", "kind", "rarity", "coll", "mustOnly", "sort", "focusId"];
+let loaded = false; // 読み込み前に render すると、復元する前の URL を消してしまう
+let urlTimer = 0;
+
+// 今の状態を表す URL。初期値のままの項目は書かない
+function stateUrl() {
+  const url = new URL(location.href);
+  URL_KEYS.forEach((k) => url.searchParams.delete(k));
+  const put = (k, v) => { if (v) url.searchParams.set(k, v); };
+  put("q", st.q);
+  put("charas", st.charas.join(","));
+  put("match", st.match === "all" ? "all" : "");
+  put("withUnit", st.withUnit ? "" : "0");
+  put("year", st.year);
+  put("kind", [...st.kinds].join(","));
+  put("rarity", [...st.rars].join(","));
+  put("coll", [...st.colls].join(","));
+  put("mustOnly", st.must ? "1" : "");
+  put("sort", st.sort === "desc" ? "" : st.sort);
+  put("focusId", st.pin ? st.pin.id : "");
+  return url.href;
+}
+
+// 入力のたびに書き換えると、ブラウザの回数制限に当たるので、少し待ってからまとめて書く
+function syncUrl() {
+  clearTimeout(urlTimer);
+  urlTimer = setTimeout(() => {
+    try { history.replaceState(history.state, "", stateUrl()); } catch (e) { console.warn(e); }
+  }, 250);
+}
+
+// URL の条件を状態に戻す。知らない値は捨てる
+function restoreFromUrl() {
+  const p = new URLSearchParams(location.search);
+  const tags = new Set([...rows.flatMap((r) => r.tags), ...Object.keys(UNITS), ...Object.keys(UNIT_OF)]);
+  const list = (k, ok) => [...new Set((p.get(k) || "").split(",").filter(ok))];
+  if (p.has("q")) st.q = p.get("q").slice(0, 200);
+  if (p.has("charas")) st.charas = list("charas", (v) => tags.has(v));
+  if (p.get("match") === "all") st.match = "all";
+  if (p.get("withUnit") === "0") st.withUnit = false;
+  if (rows.some((r) => r.date.slice(0, 4) === p.get("year"))) st.year = p.get("year");
+  if (p.has("kind")) st.kinds = new Set(list("kind", (v) => KINDS.some((k) => k[0] === v)));
+  if (p.has("rarity")) st.rars = new Set(list("rarity", (v) => RARITIES.includes(v)));
+  if (p.has("coll")) st.colls = new Set(list("coll", (v) => COLLECTIONS.includes(v)));
+  if (p.get("mustOnly") === "1") st.must = true;
+  if (SORTS.includes(p.get("sort"))) st.sort = p.get("sort");
+  if (p.has("focusId")) st.pin = rows.find((r) => r.id === p.get("focusId")) || null;
+}
+
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // clipboard API が使えない環境（http で開いたときなど）
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.className = "sr-only";
+    document.body.append(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
 }
 
 /* ===== 絞り込み ======================================================= */
@@ -111,7 +182,7 @@ function filtered() {
 function renderPalette() {
   $("palette").innerHTML = Object.entries(UNITS).map(([u, ms]) =>
     `<span class="pal-unit" title="${esc(u)}">` +
-    ms.map((m) => `<button type="button" class="pal" data-pick="${esc(m)}" aria-pressed="false" aria-label="${esc(m)}" title="${esc(m)}" style="--c:${IDOL_COLOR[m] || "var(--line)"}"></button>`).join("") +
+    ms.map((m) => `<button type="button" class="pal" data-pick="${esc(m)}" aria-pressed="false" aria-label="${esc(m)}" title="${esc(m)}" style="--c:${esc(IDOL_COLOR[m] || "var(--frame)")}"></button>`).join("") +
     "</span>").join("");
 }
 
@@ -143,28 +214,27 @@ const UNIT_LOGO = {
 const logo = (t, area) => {
   if (!UNIT_LOGO[t]) return "";
   const [file, ar] = UNIT_LOGO[t], h = Math.round(Math.sqrt(area / ar));
-  return `<img class="logo" src="assets/logos/${file}.webp" alt="${esc(t)}" style="height:${h}px" loading="lazy">`;
+  return `<img class="logo" src="assets/logos/${esc(file)}.webp" alt="${esc(t)}" style="height:${Number(h) || 20}px" loading="lazy">`;
 };
 const colorsOf = (t) => (IDOL_COLOR[t] ? [IDOL_COLOR[t]] : (UNITS[t] || []).map((m) => IDOL_COLOR[m]).filter(Boolean));
 // 色の帯（縦のストライプ）。複数色なら等分して並べる
 function stripe(cs, dir = "to bottom") {
-  if (!cs.length) return "var(--line)";
+  if (!cs.length) return "linear-gradient(var(--frame),var(--frame))"; // 色のないタグ（その他）
   const step = 100 / cs.length;
   return `linear-gradient(${dir},${cs.map((c, i) => `${c} ${i * step}% ${(i + 1) * step}%`).join(",")})`;
 }
 
-function thumb(r) {
-  if (!r.img || !sheets[r.img[0]]) return '<span class="th none" aria-hidden="true"></span>';
+function thumb(r, extra = "") {
+  if (!r.img || !sheets[r.img[0]]) return `<span class="th none${extra}" aria-hidden="true"></span>`;
   const [sh, i] = r.img, n = sheets[sh], col = i % 10, row = Math.floor(i / 10);
   const style = `background-image:url(sprites/sheets/${sh}.webp);background-size:1000% ${n * 100}%;` +
     `background-position:${(col / 9) * 100}% ${n > 1 ? (row / (n - 1)) * 100 : 0}%`;
   const label = esc(`${r.tags.join("・")}【${r.name}】`);
-  return `<span class="th" role="img" aria-label="${label}" style="${style}"></span>`;
+  return `<span class="th${extra}" role="img" aria-label="${label}" style="${esc(style)}"></span>`;
 }
 
-// 収録コミュの折りたたみ一覧。検索語がタイトルに当たった話は強調して、開いた状態にする
-function episodesHtml(r) {
-  if (!r.episodes.length) return "";
+// 話の一覧。検索語がタイトルに当たった話は強調する
+function episodeList(r) {
   const words = queryWords();
   let epHit = false;
   const items = r.episodes.map(([ep, label, title]) => {
@@ -173,27 +243,44 @@ function episodesHtml(r) {
     return `<li${hit ? ' class="hit"' : ""} data-ep-id="${esc(r.id)}#${esc(ep)}">` +
       `<span class="ep-lbl">${esc(label)}</span><span class="ep-ttl">${esc(title)}</span></li>`;
   }).join("");
-  return `<details class="eps"${epHit ? " open" : ""}><summary>収録コミュ（全${r.episodes.length}話）</summary><ul class="ep-list">${items}</ul></details>`;
+  return { html: `<ul class="ep-list">${items}</ul>`, hit: epHit };
 }
 
+// 一覧の行の中の折りたたみ。検索語が当たったときは開いた状態にする
+function episodesHtml(r) {
+  if (!r.episodes.length) return "";
+  const { html, hit } = episodeList(r);
+  return `<details class="eps"${hit ? " open" : ""}><summary>収録コミュ（全${r.episodes.length}話）</summary>${html}</details>`;
+}
+
+const tagButtons = (r) => r.tags.map((t) =>
+  `<button type="button" class="tg${UNITS[t] ? " unit" : ""}${st.charas.includes(t) ? " on" : ""}" data-tag="${esc(t)}" style="--ic:${esc(stripe(colorsOf(t), "to right"))}" title="${esc(t)}で絞り込む">${logo(t, 2600) || esc(t)}</button>`).join("");
+
+const kindBadge = (r) => {
+  const color = (KINDS.find((k) => k[0] === r.kind) || [, "--k-scenario"])[1];
+  return `<span class="kind" style="--c:var(${color})">${esc(r.kind.replace("アイドル", ""))}</span>`;
+};
+const mustBadge = (r) => (r.must
+  ? `<span class="must" role="img" aria-label="必読度 ${esc(r.must)}" title="必読度 ${esc(r.must)}">${stars(r.must)}</span>`
+  : '<span class="must"></span>');
+
 function itemHtml(r) {
-  const kindColor = (KINDS.find((k) => k[0] === r.kind) || [, "--k-scenario"])[1];
-  const tags = r.tags.map((t) =>
-    `<button type="button" class="tg${UNITS[t] ? " unit" : ""}${st.charas.includes(t) ? " on" : ""}" data-tag="${esc(t)}" style="--ic:${stripe(colorsOf(t), "to right")}" title="${esc(t)}">${logo(t, 2600) || esc(t)}</button>`).join("");
+  const tags = tagButtons(r);
   const sub = r.coll.length
     ? `<span class="sub2">${r.coll.map((c) => `<span class="coll">${esc(c)}</span>`).join("")}</span>`
     : "";
   // 必読度・レア・種別は、空でも枠を出して列をそろえる
-  const badges =
-    (r.must ? `<span class="must" title="必読度 ${r.must}">${stars(r.must)}</span>` : '<span class="must"></span>') +
+  const badges = mustBadge(r) +
     (r.rarity ? `<span class="rar">${esc(r.rarity)}</span>` : "<span></span>") +
-    `<span class="kind" style="--c:var(${kindColor})">${esc(r.kind.replace("アイドル", ""))}</span>`;
+    kindBadge(r);
   // 日付順のときは見出しに年月があるので月日だけ。必読度順のときは年も出す
   const date = !r.date ? "—" : r === st.pin || st.sort.startsWith("must") ? r.date.replace(/-/g, "/") : r.date.slice(5).replace("-", "/");
   const band = stripe([...new Set(r.tags.flatMap(colorsOf))]);
-  return `<div class="item" style="--band:${band}">` +
-    `<span class="d">${date}</span>${thumb(r)}` +
-    `<div class="card"><span class="tgs">${tags}</span><span class="nm">${esc(r.name)}</span>${sub}${episodesHtml(r)}</div>` +
+  const name = `<button type="button" class="nm-btn" data-detail="${esc(r.id)}" aria-haspopup="dialog">` +
+    `<span class="nm">${esc(r.name)}</span> <span class="nm-more">詳細</span></button>`;
+  return `<div class="item" style="--band:${esc(band)}">` +
+    `<span class="d">${esc(date)}</span>${thumb(r)}` +
+    `<div class="card"><span class="tgs">${tags}</span>${name}${sub}${episodesHtml(r)}</div>` +
     `<span class="tags">${badges}</span></div>`;
 }
 
@@ -219,7 +306,7 @@ function renderList(out) {
     const g = groupOf(r);
     if (g.key !== cur) {
       cur = g.key;
-      html += `<div class="month"><h2>${g.label}</h2><span>${counts[g.key]}件</span></div>`;
+      html += `<div class="month"><h2>${esc(g.label)}</h2><span>${counts[g.key]}件</span></div>`;
     }
     html += itemHtml(r);
   }
@@ -280,10 +367,109 @@ function renderControls() {
 }
 
 function render() {
+  if (!loaded) return;
   const out = filtered();
   renderControls();
   renderCount(out);
   renderList(out);
+  syncUrl();
+}
+
+/* ===== 詳細モーダル ==================================================== */
+
+const dayOf = (r) => Date.parse(r.date) / 86400000;
+// ユニットのタグはメンバー全員に広げて、個人のコミュとユニットのコミュを結びつける
+const peopleOf = (r) => new Set(r.tags.flatMap((t) => UNITS[t] || [t]));
+
+// 前後7日以内で登場アイドルが重なるもの。足りなければ同日実装のもので埋める。最大6件
+function relatedTo(r) {
+  if (!r.date) return [];
+  const day = dayOf(r), people = peopleOf(r);
+  return rows.filter((x) => x !== r && x.date)
+    .map((x) => ({
+      x,
+      gap: Math.abs(dayOf(x) - day),
+      direct: x.tags.filter((t) => r.tags.includes(t)).length,
+      shared: [...peopleOf(x)].some((t) => people.has(t)),
+    }))
+    .filter((c) => (c.shared && c.gap <= 7) || c.gap === 0)
+    .sort((a, b) => b.shared - a.shared || a.gap - b.gap || b.direct - a.direct)
+    .slice(0, 6).map((c) => c.x);
+}
+
+function detailHtml(r) {
+  const fact = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+  const eps = r.episodes.length
+    ? `<h3>収録コミュ（全${r.episodes.length}話）</h3>${episodeList(r).html}`
+    : '<h3>収録コミュ</h3><p class="note">各話タイトル未登録</p>';
+  const rel = relatedTo(r).map((x) =>
+    `<li><button type="button" class="rel" data-detail="${esc(x.id)}">${thumb(x)}<span class="rel-txt">` +
+    `<b>${esc(x.name)}</b><small>${esc(x.tags.join("・"))}</small>` +
+    `<small>${esc(x.date.replace(/-/g, "/"))}・${esc(x.kind)}${x.rarity ? `・${esc(x.rarity)}` : ""}</small></span></button></li>`).join("");
+  return `<div class="dlg-head"><h2 id="detailTitle" tabindex="-1">【${esc(r.name)}】</h2>` +
+    '<button type="button" class="chip" data-dlg-close>閉じる</button></div>' +
+    `<div class="dt-top">${thumb(r, " big")}<dl class="facts">` +
+    fact("種別", kindBadge(r)) +
+    fact("レアリティ", esc(r.rarity || "—")) +
+    fact("実装日", esc(r.date ? r.date.replace(/-/g, "/") : "不明")) +
+    fact("必読度", r.must ? mustBadge(r) : "—") +
+    fact("区分", r.coll.length ? r.coll.map((c) => `<span class="coll">${esc(c)}</span>`).join(" ") : "—") +
+    fact("登場", `<span class="tgs">${tagButtons(r)}</span>`) +
+    `</dl></div>${eps}<h3>関連コミュ</h3>` +
+    (rel ? `<ul class="rels">${rel}</ul>` : '<p class="note">前後7日以内の関連コミュはありません</p>');
+}
+
+function openDetail(id) {
+  const r = rows.find((x) => x.id === id);
+  if (!r) return;
+  const dlg = $("detailModal");
+  $("detailBody").innerHTML = detailHtml(r);
+  if (!dlg.open) dlg.showModal();
+  $("detailTitle").focus({ preventScroll: true });
+  $("detailBody").scrollTop = 0;
+}
+
+/* ===== 統計モーダル ==================================================== */
+
+const fmt = (n) => n.toLocaleString();
+const pct = (n, max) => (max ? (n / max) * 100 : 0);
+
+// 1本の棒：薄い棒が全体、濃い棒が現在の絞り込み
+function barRows(items, out) {
+  const data = items.map(([label, pred]) => [label, rows.filter(pred).length, out.filter(pred).length]);
+  const max = Math.max(0, ...data.map((d) => d[1]));
+  return `<ul class="bars">${data.map(([label, all, now]) =>
+    `<li><span class="bar-lbl">${esc(label)}</span>` +
+    `<span class="bar" aria-hidden="true"><i style="width:${pct(all, max)}%"></i><b style="width:${pct(now, max)}%"></b></span>` +
+    `<span class="bar-num"><b>${fmt(now)}</b> / ${fmt(all)}</span></li>`).join("")}</ul>`;
+}
+
+function unitTable(out) {
+  const inUnit = (r, u) => r.tags.some((t) => t === u || UNIT_OF[t] === u);
+  const groups = Object.keys(UNITS).map((u) => [u, (r) => inUnit(r, u)]);
+  groups.push(["ユニット外・その他", (r) => r.tags.some((t) => !UNITS[t] && !UNIT_OF[t])]);
+  const levels = [1, 2, 3, 4, 5];
+  const body = groups.map(([label, pred]) => {
+    const now = out.filter(pred);
+    const dist = levels.map((k) => now.filter((r) => r.must === k).length);
+    const sum = dist.reduce((a, b) => a + b, 0);
+    return `<tr><th scope="row">${esc(label)}</th><td><b>${fmt(now.length)}</b> / ${fmt(rows.filter(pred).length)}</td>` +
+      dist.map((n) => `<td>${fmt(n)}</td>`).join("") +
+      `<td class="dist-cell" aria-hidden="true"><span class="dist">${dist.map((n, i) => `<i class="lv${i + 1}" style="width:${pct(n, sum)}%"></i>`).join("")}</span></td></tr>`;
+  }).join("");
+  return '<div class="tbl"><table><thead><tr><th scope="col">ユニット</th><th scope="col">件数</th>' +
+    levels.map((k) => `<th scope="col"><span class="key lv${k}" aria-hidden="true"></span>★${k}</th>`).join("") +
+    `<th scope="col" class="dist-cell" aria-hidden="true">分布</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
+
+function statsHtml() {
+  const out = filtered();
+  const years = [...new Set(rows.map((r) => r.date.slice(0, 4)))].sort().reverse();
+  return '<div class="dlg-head"><h2 id="statsTitle">統計</h2><button type="button" class="chip" data-dlg-close>閉じる</button></div>' +
+    `<p class="note">現在の絞り込み <b>${fmt(out.length)}</b> 件 / 全体 <b>${fmt(rows.length)}</b> 件（棒の濃い部分が絞り込み結果）</p>` +
+    `<h3>種別ごとの件数</h3>${barRows(KINDS.map(([k]) => [k, (r) => r.kind === k]), out)}` +
+    `<h3>実装年別の件数</h3>${barRows(years.map((y) => [y ? `${y}年` : "不明", (r) => r.date.slice(0, 4) === y]), out)}` +
+    `<h3>ユニット別の件数と必読度</h3><p class="note">メンバー個人のコミュもユニットに数えます（複数ユニットのコミュは重複して数えます）。★は絞り込み結果の内訳です。</p>${unitTable(out)}`;
 }
 
 /* ===== 操作部品の組み立て ============================================= */
@@ -306,7 +492,7 @@ function buildControls() {
   const all = new Set(rows.flatMap((r) => r.tags));
   const others = [...all].filter((t) => !UNITS[t] && !UNIT_OF[t]).sort((a, b) => a.localeCompare(b, "ja"));
   const group = (label, items) => `<div class="grp">${label ? `<span class="glbl">${esc(label)}</span>` : ""}` +
-    items.map(([t, cls]) => `<button type="button" class="chip${cls}" data-pick="${esc(t)}" aria-pressed="false" style="--ic:${stripe(colorsOf(t), "to right")}" title="${esc(t)}">${logo(t, 3600) || `<span class="sw"></span>${esc(t)}`}</button>`).join("") + "</div>";
+    items.map(([t, cls]) => `<button type="button" class="chip${cls}" data-pick="${esc(t)}" aria-pressed="false" style="--ic:${esc(stripe(colorsOf(t), "to right"))}" title="${esc(t)}">${logo(t, 3600) || `<span class="sw"></span>${esc(t)}`}</button>`).join("") + "</div>";
   $("charaPanel").innerHTML =
     Object.entries(UNITS).map(([u, ms]) => group("", [[u, " uchip"], ...ms.map((m) => [m, ""])])).join("") +
     (others.length ? group("その他", others.map((t) => [t, ""])) : "") +
@@ -332,7 +518,18 @@ $("year").addEventListener("change", (e) => update(() => { st.year = e.target.va
 $("sort").addEventListener("change", (e) => update(() => { st.sort = e.target.value; }));
 $("withUnit").addEventListener("click", () => update(() => { st.withUnit = !st.withUnit; }));
 $("mustOnly").addEventListener("click", () => update(() => { st.must = !st.must; }));
-$("more").addEventListener("click", () => { st.shown += PAGE; render(); });
+$("more").addEventListener("click", () => {
+  const idOf = (el) => el.querySelector("[data-detail]")?.dataset.detail;
+  const open = new Set([...document.querySelectorAll("#list .eps[open]")].map((d) => idOf(d.closest(".item"))).filter(Boolean));
+  st.shown += PAGE;
+  render();
+  if (open.size) {
+    document.querySelectorAll("#list .item").forEach((el) => {
+      const d = el.querySelector(".eps");
+      if (d && open.has(idOf(el))) d.open = true;
+    });
+  }
+});
 $("reset").addEventListener("click", () => { closeDropdowns(); update(() => { st = initialState(); }); });
 
 // 種別・レア・区分のチップ（data-set の Set を切り替える）
@@ -361,8 +558,45 @@ $("picked").addEventListener("click", (e) => {
   else if (m) update(() => { st.match = m.dataset.m; });
 });
 $("list").addEventListener("click", (e) => {
-  const b = e.target.closest(".tg");
+  const b = e.target.closest(".tg"), d = e.target.closest("[data-detail]");
   if (b) toggleChara(b.dataset.tag);
+  else if (d) openDetail(d.dataset.detail);
+});
+
+$("detailModal").addEventListener("click", (e) => {
+  const tag = e.target.closest("[data-tag]"), d = e.target.closest("[data-detail]");
+  if (tag) {
+    // 絞り込みに追加する（選択済みでも外さない）
+    $("detailModal").close();
+    update(() => { if (!st.charas.includes(tag.dataset.tag)) st.charas.push(tag.dataset.tag); });
+    requestAnimationFrame(() => scrollBelowRail($("list")));
+  } else if (d) openDetail(d.dataset.detail);
+});
+
+// モーダル共通：閉じるボタンと背景クリックで閉じる（Esc はブラウザ標準）
+document.querySelectorAll("dialog").forEach((dlg) => {
+  let downOnBackdrop = false; // 中で文字を選んで外で離したときは閉じない
+  dlg.addEventListener("pointerdown", (e) => { downOnBackdrop = e.target === dlg; });
+  dlg.addEventListener("click", (e) => {
+    if (e.target.closest("[data-dlg-close]") || (downOnBackdrop && e.target === dlg)) dlg.close();
+  });
+});
+
+$("statsOpen").addEventListener("click", () => {
+  if (!loaded) return;
+  closeDropdowns();
+  $("statsBody").innerHTML = statsHtml();
+  $("statsModal").showModal();
+  $("statsBody").scrollTop = 0;
+});
+
+let copyTimer = 0;
+$("copyUrl").addEventListener("click", async () => {
+  if (!loaded) return;
+  const ok = await copyText(stateUrl());
+  $("copyUrl").textContent = ok ? "コピー済" : "コピー失敗";
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { $("copyUrl").textContent = "URL をコピー"; }, 1500);
 });
 
 // ドロップダウン：外側クリック・Esc で閉じ、同時に1つだけ開く
