@@ -27,9 +27,11 @@ from pipeline.models import load_json, load_yaml  # noqa: E402
 from pipeline.validate import validate_all  # noqa: E402
 
 # build_commu_index → commu_text は読み込み時に numpy を import する（索引の作成では使わない）
-_stubs = {} if importlib.util.find_spec("numpy") else {"numpy": types.ModuleType("numpy")}
-with mock.patch.dict(sys.modules, _stubs):
+if importlib.util.find_spec("numpy"):
     import build_commu_index as bci  # noqa: E402
+else:
+    with mock.patch.dict(sys.modules, {"numpy": types.ModuleType("numpy")}):
+        import build_commu_index as bci  # noqa: E402
 
 JS_PATH = ROOT / "assets" / "shot-search.js"
 INDEX_PATH = ROOT / "commu_index.json"

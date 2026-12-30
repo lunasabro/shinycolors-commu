@@ -158,7 +158,7 @@ python -m pipeline.run_update --offline --dry-run                           # �
 本文の txt はリポジトリに入れない。リポジトリの外のフォルダ（以下 `<本文フォルダ>`）に置き、なくさないように保管する。索引は毎回このフォルダ全体から作り直す。
 
 1. 拡張機能（[extension/README.md](extension/README.md)）かスクロール撮影で、コミュのログを取る。
-2. 初回だけ `pip install numpy` と、`scripts/ocr` で `npm install`。
+2. 初回だけ `scripts/ocr` で `npm install`。
 3. 画像から読み取る場合は次を実行する。キーは行の `id`。選択肢があるコミュは、選択肢ごとのログで `--choice` を付けて繰り返す。
 
 ```sh
@@ -169,6 +169,42 @@ python scripts/build_commu_index.py <本文フォルダ>
 拡張機能が保存した txt は、1行目を `# <id>|タイトル` にして `<本文フォルダ>` に入れる。
 
 4. `python -m pipeline.validate` を通して、`commu_index.json` をコミットする。
+
+## ローカル照合エンジン（matcher/）
+
+手元のスクリーンショットがどのカード・イベントの何話かを調べる。サイトとは独立していて、DB の既定は `work/matcher.db`（git に入らない。消すと登録し直しになる）。
+
+### 登録
+
+`--parent-id` は `data/cards.yaml` か `data/scenarios.yaml` の `id`。
+
+```sh
+python -m matcher.ingest images --parent-id "<id>" --ep ep01 shots/    # ファイルかフォルダ
+python -m matcher.ingest images --parent-id "<id>" --ep ep01 --replace shots/  # その話を入れ替える
+python -m matcher.ingest jsonl records.jsonl
+python -m matcher.ingest stats
+python -m matcher.ingest delete --parent-id "<id>" --ep ep01           # --ep を省くと全話
+```
+
+- `images` は `--no-ocr` で OCR を省ける（視覚特徴だけ登録する）。
+- カタログにない ID は、`--allow-unknown-id` を付けないと登録しない。
+- `jsonl` は 1 行 1 フレームで、`parent_id` と、`text` か `image_path` が必要。ほかに `ep`、`ep_title`、`seq`、`speaker` を指定できる。`image_path` の相対パスは jsonl のあるフォルダが基準。1 行でも不正なら全件登録しない。`jsonl` では画像を OCR しない。
+
+```json
+{"parent_id": "<id>", "ep": "ep01", "speaker": "櫻木真乃", "text": "…", "image_path": "shots/001.png"}
+```
+
+### 検索
+
+```sh
+python -m matcher.server                      # --port 8765 --db <path> --ocr auto|rapidocr|tesseract|null
+python -m matcher.search screenshot.png --top 5
+python -m matcher.search --text "台詞" --speaker 真乃
+```
+
+- `--text` と `--speaker` は OCR の結果より優先する。
+- サーバーには認証がない。`--host` は既定の `127.0.0.1` のままにする。
+- OCR は `rapidocr-onnxruntime`、なければ `scripts/ocr`（`npm install` が必要）を使う。どちらもなければ、画像の特徴と手で入力した文字だけで探す。
 
 ## サイトの見た目を直したとき
 

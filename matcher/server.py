@@ -1,0 +1,415 @@
+"""ローカル専用の Web UI と API サーバー。
+
+使い方:
+  python -m matcher.server [--host 127.0.0.1] [--port 8765] [--db work/matcher.db]
+                           [--ocr auto|rapidocr|tesseract|null]
+
+POST は Content-Type: application/json だけを受け付ける（他サイトのページから
+ブラウザ経由で DB を書き換えられないようにするため）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import io
+import json
+import logging
+import math
+import re
+import socket
+import sys
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+from PIL import Image, ImageOps
+
+from .features import VisualFeatureExtractor
+from .ingest import _last_seq
+from .layout import REGIONS, make_thumbnail_webp
+from .ocr import extract_text_and_speaker, get_ocr_backend
+from .search import CatalogLookup, MatcherEngine
+from .store import DEFAULT_DB, MatcherStore
+
+log = logging.getLogger(__name__)
+
+UI_PATH = Path(__file__).with_name("ui.html")
+MAX_BODY = 20 * 1024 * 1024
+_MAX_DRAIN = 4 * MAX_BODY  # 上限超過の本文は、この量までは読み捨ててから 413 を返す
+_MAX_PIXELS = 40_000_000
+_MIN_SIDE = 16
+_LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+_CSP = (
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
+    "img-src 'self' data: blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+)
+
+
+class ApiError(Exception):
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
+
+# ---------------------------------------------------------------- 入力の検査
+
+
+def _string(body: dict, key: str, limit: int = 5000) -> str:
+    value = body.get(key)
+    if value is None:
+        return ""
+    if not isinstance(value, str):
+        raise ApiError(f"{key} は文字列にしてください")
+    if len(value) > limit:
+        raise ApiError(f"{key} が長すぎます（{limit} 文字まで）")
+    try:
+        value.encode("utf-8")  # 対になっていないサロゲートは保存も返送もできない
+    except UnicodeError:
+        raise ApiError(f"{key} に不正な文字があります") from None
+    return value.strip()
+
+
+def _bool(body: dict, key: str, default: bool) -> bool:
+    value = body.get(key)
+    if value is None:
+        return default
+    if not isinstance(value, bool):
+        raise ApiError(f"{key} は true か false にしてください")
+    return value
+
+
+def _top_k(body: dict) -> int:
+    value = body.get("top_k")
+    if value is None:
+        return 10
+    if type(value) is not int or not 1 <= value <= 100:
+        raise ApiError("top_k は 1〜100 の整数にしてください")
+    return value
+
+
+def _weights(body: dict) -> dict | None:
+    value = body.get("weights")
+    if value is None:
+        return None
+    if not isinstance(value, dict) or not all(
+        type(w) in (int, float) and 0 <= w <= 1e6 and math.isfinite(w) for w in value.values()
+    ):
+        raise ApiError("weights は 0 以上の数値を持つオブジェクトにしてください")
+    return value
+
+
+def _image(body: dict) -> Image.Image | None:
+    """image_base64（data URL でもよい）を RGB 画像にする。指定がなければ None。"""
+    raw = body.get("image_base64")
+    if raw is None or raw == "":
+        return None
+    if not isinstance(raw, str):
+        raise ApiError("image_base64 は文字列にしてください")
+    if raw.startswith("data:"):
+        header, comma, raw = raw.partition(",")
+        if not comma or not header.startswith("data:image/") or not header.endswith(";base64"):
+            raise ApiError("data URL は data:image/...;base64,... の形にしてください")
+    try:
+        data = base64.b64decode("".join(raw.split()), validate=True)
+    except ValueError:
+        raise ApiError("image_base64 が不正な base64 です") from None
+    try:
+        with Image.open(io.BytesIO(data)) as opened:
+            width, height = opened.size
+            if width * height > _MAX_PIXELS:
+                raise ApiError("画像が大きすぎます")
+            if min(width, height) < _MIN_SIDE:
+                raise ApiError("画像が小さすぎます")
+            return ImageOps.exif_transpose(opened).convert("RGB")
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise ApiError("画像を読めません") from None
+
+
+# ---------------------------------------------------------------- アプリ本体
+
+
+class MatcherApp:
+    """エンジンと DB を持つ。DB とエンジンに触る処理はすべて lock の中で行う。"""
+
+    def __init__(self, db_path=DEFAULT_DB, ocr_prefer: str = "auto"):
+        backend = get_ocr_backend(ocr_prefer)
+        self.catalog = CatalogLookup()
+        self.extractor = VisualFeatureExtractor()
+        self.store = MatcherStore(db_path, check_same_thread=False)
+        self.engine = MatcherEngine(
+            self.store, catalog=self.catalog, extractor=self.extractor, ocr_backend=backend
+        )
+        self.lock = threading.RLock()
+        self._data_version = self._read_data_version()
+
+    def close(self) -> None:
+        with self.lock:
+            self.store.close()
+
+    def _read_data_version(self) -> int:
+        """他の接続（ingest の CLI など）が書き込むと値が変わる。"""
+        return self.store.conn.execute("PRAGMA data_version").fetchone()[0]
+
+    def stats(self) -> dict:
+        with self.lock:
+            return {
+                "stats": self.store.stats(),
+                "ocr_backend": self.engine.ocr_backend.name,
+                "catalog_count": len(self.catalog),
+                "regions": REGIONS,  # UI の検出領域オーバーレイ用
+            }
+
+    def find_catalog(self, query: str, limit: int) -> dict:
+        return {"items": self.catalog.find(query, limit)}
+
+    def thumbnail(self, frame_id: int) -> bytes | None:
+        with self.lock:
+            return self.store.get_thumbnail(frame_id)
+
+    def search(self, body: dict) -> dict:
+        text, speaker = _string(body, "text"), _string(body, "speaker", 100)
+        top_k, weights = _top_k(body), _weights(body)
+        use_ocr = _bool(body, "use_ocr", True)
+        image = _image(body)
+        if image is None and not (text or speaker):
+            raise ApiError("画像・台詞・話者名のいずれかを指定してください")
+        with self.lock:
+            version = self._read_data_version()
+            if version != self._data_version:
+                self._data_version = version
+                self.engine.invalidate_cache()
+            try:
+                return self.engine.search(
+                    image=image, text=text, speaker=speaker, top_k=top_k,
+                    weights=weights, use_ocr=use_ocr,
+                )
+            except ValueError as e:  # 未知の重み名など
+                raise ApiError(str(e)) from None
+
+    def ingest(self, body: dict) -> dict:
+        parent_id = _string(body, "parent_id", 500)
+        ep, ep_title = _string(body, "ep", 50), _string(body, "ep_title", 200)
+        speaker, text = _string(body, "speaker", 100), _string(body, "text")
+        use_ocr = _bool(body, "use_ocr", True)
+        if not parent_id:
+            raise ApiError("parent_id は必須です")
+        if not self.catalog.has(parent_id):
+            raise ApiError(f"カタログにない ID です: {parent_id}")
+        image = _image(body)
+        if image is None and not text:
+            raise ApiError("画像か台詞テキストが必要です")
+
+        record = {
+            "parent_id": parent_id,
+            "ep": ep,
+            "ep_title": ep_title or self.catalog.episode(parent_id, ep)["title"],
+        }
+        with self.lock:
+            if image is not None:
+                features = self.extractor.extract_all(image)
+                if use_ocr and not (text and speaker):
+                    read = extract_text_and_speaker(features["regions"], self.engine.ocr_backend)
+                    text = text or read["text"]
+                    speaker = speaker or read["speaker"]
+                record.update(
+                    bg_vec=features["bg"],
+                    chara_vec=features["chara"],
+                    scene_vec=features["scene"],
+                    thumb_webp=make_thumbnail_webp(image),
+                )
+            record.update(speaker=speaker, text=text, seq=_last_seq(self.store, parent_id, ep) + 1)
+            frame_id = self.store.add_frame(**record)
+            self.engine.invalidate_cache()
+            stats = self.store.stats()
+        return {
+            "frame_id": frame_id,
+            "parent_id": parent_id,
+            "ep": ep,
+            "ep_title": record["ep_title"],
+            "speaker": speaker,
+            "text": text,
+            "stats": stats,
+        }
+
+
+# ---------------------------------------------------------------- HTTP
+
+
+class _Handler(BaseHTTPRequestHandler):
+    server: "MatcherServer"
+    server_version = "matcher"
+    timeout = 60  # 本文を送り切らないクライアントがスレッドを占有し続けないように
+
+    def do_GET(self) -> None:
+        self._dispatch(self._get)
+
+    def do_POST(self) -> None:
+        self._dispatch(self._post)
+
+    def _dispatch(self, handle) -> None:
+        try:
+            try:
+                handle()
+            except ApiError as e:
+                self._json({"error": str(e)}, e.status)
+            except (ConnectionError, TimeoutError):
+                raise
+            except Exception:
+                log.exception("リクエストの処理に失敗しました: %s %s", self.command, self.path)
+                self._json({"error": "サーバー内部でエラーが発生しました"}, 500)
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+
+    def _check_host(self) -> None:
+        """ループバックで待ち受けるときは、DNS リバインディングを Host で弾く。"""
+        if self.server.bind_host not in _LOOPBACK:
+            return
+        try:
+            name = urlsplit("//" + self.headers.get("Host", "")).hostname
+        except ValueError:
+            name = None
+        if name not in _LOOPBACK:
+            raise ApiError("この Host からのアクセスは許可していません", 403)
+
+    def _get(self) -> None:
+        self._check_host()
+        url = urlsplit(self.path)
+        app = self.server.app
+        if url.path == "/":
+            self._send(200, UI_PATH.read_bytes(), "text/html; charset=utf-8",
+                       {"Content-Security-Policy": _CSP})
+        elif url.path == "/api/stats":
+            self._json(app.stats())
+        elif url.path == "/api/catalog":
+            query = parse_qs(url.query)
+            try:
+                limit = int(query.get("limit", ["30"])[0])
+            except ValueError:
+                raise ApiError("limit は整数にしてください") from None
+            self._json(app.find_catalog(query.get("q", [""])[0][:200], max(1, min(limit, 100))))
+        elif match := re.fullmatch(r"/api/thumb/([0-9]{1,18})", url.path):
+            thumb = app.thumbnail(int(match[1]))
+            if not thumb:
+                raise ApiError("サムネイルがありません", 404)
+            self._send(200, thumb, "image/webp")
+        else:
+            raise ApiError("見つかりません", 404)
+
+    def _post(self) -> None:
+        # 応答の前に本文を読み切る（残したまま閉じると、相手に応答が届かないことがある）
+        data = self._read_body()
+        self._check_host()
+        routes = {"/api/search": self.server.app.search, "/api/ingest": self.server.app.ingest}
+        action = routes.get(urlsplit(self.path).path)
+        if action is None:
+            raise ApiError("見つかりません", 404)
+        if self.headers.get_content_type() != "application/json":
+            raise ApiError("Content-Type は application/json にしてください", 415)
+        try:
+            body = json.loads(data.decode("utf-8"))
+        except (ValueError, RecursionError):
+            raise ApiError("JSON が不正です") from None
+        if not isinstance(body, dict):
+            raise ApiError("JSON のオブジェクトを送ってください")
+        self._json(action(body))
+
+    def _read_body(self) -> bytes:
+        header = self.headers.get("Content-Length")
+        if header is None:
+            raise ApiError("Content-Length が必要です", 411)
+        if not re.fullmatch(r"[0-9]{1,18}", header.strip()):
+            raise ApiError("Content-Length が不正です")
+        length = int(header)
+        if length > MAX_BODY:
+            remaining = min(length, _MAX_DRAIN)
+            while remaining > 0:
+                chunk = self.rfile.read(min(remaining, 65536))
+                if not chunk:
+                    break
+                remaining -= len(chunk)
+            raise ApiError(f"リクエストが大きすぎます（{MAX_BODY // 1024 // 1024}MB まで）", 413)
+        data = self.rfile.read(length)
+        if len(data) != length:
+            raise ApiError("本文が途中で切れています")
+        return data
+
+    def _json(self, payload: dict, status: int = 200) -> None:
+        data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
+        self._send(status, data, "application/json; charset=utf-8")
+
+    def _send(self, status: int, data: bytes, content_type: str, headers: dict | None = None):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(data)
+
+
+class MatcherServer(ThreadingHTTPServer):
+    # Windows の SO_REUSEADDR は、使用中のポートにも重ねて bind できてしまう
+    allow_reuse_address = sys.platform != "win32"
+
+    def __init__(self, address: tuple[str, int], app: MatcherApp):
+        self.app = app
+        self.bind_host = address[0]
+        if ":" in address[0]:
+            self.address_family = socket.AF_INET6
+        super().__init__(address, _Handler)
+
+    def server_close(self) -> None:
+        super().server_close()
+        self.app.close()
+
+
+def create_server(
+    host: str = "127.0.0.1", port: int = 0, db_path=DEFAULT_DB, ocr_prefer: str = "auto"
+) -> MatcherServer:
+    """サーバーを作る（serve_forever は呼び出し側で）。port=0 なら空きポート。
+
+    実際のポートは server.server_address[1]。終了は shutdown() と server_close()。
+    """
+    app = MatcherApp(db_path, ocr_prefer)
+    try:
+        return MatcherServer((host, port), app)
+    except BaseException:
+        app.close()
+        raise
+
+
+def main(argv=None) -> int:
+    sys.stdout.reconfigure(errors="replace")
+    sys.stderr.reconfigure(errors="replace")
+    ap = argparse.ArgumentParser(prog="python -m matcher.server", description="照合のローカル Web UI")
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--db", default=str(DEFAULT_DB))
+    ap.add_argument("--ocr", choices=("auto", "rapidocr", "tesseract", "null"), default="auto")
+    a = ap.parse_args(argv)
+
+    try:
+        server = create_server(a.host, a.port, a.db, a.ocr)
+    except OSError as e:
+        print(f"起動できません: {e}", file=sys.stderr)
+        return 1
+    if a.host not in _LOOPBACK:
+        print("警告: 認証なしで他の端末からアクセスできる状態です", file=sys.stderr)
+    shown = f"[{a.host}]" if ":" in a.host else a.host
+    print(f"http://{shown}:{server.server_address[1]}/  (OCR: {server.app.engine.ocr_backend.name}, "
+          "Ctrl+C で終了)", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

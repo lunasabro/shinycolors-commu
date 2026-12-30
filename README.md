@@ -56,7 +56,28 @@ scripts/
   build_commu_index.py 本文からスクショ検索の索引を作る
   common.py           上の2つが使う補助
   ocr/                文字読み取り（Tesseract.js）。使う前に `npm install`
+matcher/              ローカル専用のマルチモーダル照合エンジン（下の節）
+  layout.py           16:9 画面の検出と領域の切り出し
+  features.py         背景・立ち絵・シーン全体の特徴抽出
+  ocr.py              OCR と話者名の正規化
+  store.py            SQLite（work/matcher.db）
+  ingest.py           正解フレームの登録
+  search.py           検索
+  server.py, ui.html  Web UI と API
 ```
+
+## スクショの照合（matcher/、ローカル専用）
+
+本文・話者名に加えて背景と立ち絵・衣装も比べるので、同じ台詞の場面を見分ける手がかりになる。サイトには含まれず、登録した本文とサムネイルは `work/matcher.db`（git に入らない）にだけ保存する。
+
+```sh
+python -m matcher.server                                          # Web UI（http://127.0.0.1:8765/）
+python -m matcher.ingest images --parent-id "<id>" --ep ep01 shots/  # 画像を登録
+python -m matcher.ingest jsonl records.jsonl                      # まとめて登録
+python -m matcher.search screenshot.png                           # コマンドで検索
+```
+
+詳しい手順は [RUNBOOK.md](RUNBOOK.md#ローカル照合エンジンmatcher)。OCR がなくても画像だけで検索でき、台詞を手で入力することもできる。
 
 ## ローカルで動かす
 

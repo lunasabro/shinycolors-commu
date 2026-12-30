@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コミュ画面照合</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #f4f5f8; --panel: #fff; --fg: #1c2030; --muted: #687088; --line: #dde0e8;
+    --accent: #4a63d8; --accent-fg: #fff; --soft: #eceffa; --error: #c0362c; --ok: #20744a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12141b; --panel: #1b1e28; --fg: #e8eaf2; --muted: #969db3; --line: #2e3342;
+      --accent: #8b9dff; --accent-fg: #10121a; --soft: #262b3a; --error: #ff8a80; --ok: #6fd6a0;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 14px/1.6 system-ui, "Yu Gothic UI", "Hiragino Sans", sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center;
+           padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  h1 { font-size: 17px; margin: 0 auto 0 0; }
+  .stat { color: var(--muted); font-size: 12px; }
+  .stat b { color: var(--fg); font-size: 15px; margin-left: 4px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; gap: 4px; margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+  nav button { background: none; border: 0; border-bottom: 3px solid transparent; color: var(--muted);
+               padding: 8px 18px; border-radius: 0; }
+  nav button[aria-selected="true"] { color: var(--fg); border-bottom-color: var(--accent); font-weight: 600; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 1px solid var(--line); background: var(--panel);
+           border-radius: 8px; padding: 6px 14px; }
+  button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent);
+                   font-weight: 600; padding: 9px 26px; }
+  button:disabled { opacity: .55; cursor: progress; }
+  input[type="text"], input[type="search"], select, textarea {
+    width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
+  textarea { min-height: 74px; resize: vertical; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .columns { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 16px; align-items: start; }
+  @media (max-width: 860px) { .columns { grid-template-columns: minmax(0, 1fr); } }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .field { display: block; margin-top: 10px; }
+  .field > span { display: block; font-size: 12px; color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; }
+  .row .grow { flex: 1 1 160px; }
+  .drop { border: 2px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center; color: var(--muted); }
+  .drop.over { border-color: var(--accent); background: var(--soft); }
+  .stage { position: relative; margin-top: 10px; line-height: 0; }
+  .stage img { width: 100%; height: auto; border-radius: 6px; }
+  .region { position: absolute; border: 1px solid; pointer-events: none; line-height: 1.2;
+            font-size: 10px; color: #fff; text-shadow: 0 0 3px #000, 0 0 3px #000; padding: 1px 3px; }
+  .message { margin: 10px 0 0; white-space: pre-wrap; }
+  .message.error { color: var(--error); }
+  .message.ok { color: var(--ok); }
+  .hint { color: var(--muted); font-size: 12px; margin: 6px 0 0; }
+  .hit { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 12px; margin-bottom: 10px; }
+  @media (max-width: 560px) { .hit { grid-template-columns: minmax(0, 1fr); } }
+  .hit img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
+  .hit-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .rank { color: var(--muted); }
+  .score { font-size: 20px; font-weight: 700; color: var(--accent); }
+  .title { font-weight: 600; overflow-wrap: anywhere; }
+  .badge { background: var(--soft); border-radius: 5px; padding: 0 7px; font-size: 12px; }
+  .id { color: var(--muted); font: 11px/1.5 ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
+  .line { margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .bar { display: grid; grid-template-columns: 56px 1fr 40px; gap: 8px; align-items: center; font-size: 11px; }
+  .bar .track { height: 6px; background: var(--soft); border-radius: 3px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--accent); }
+  .bar .value { text-align: right; color: var(--muted); }
+  .suggest { list-style: none; margin: 6px 0 0; padding: 0; max-height: 340px; overflow: auto; }
+  .suggest button { width: 100%; text-align: left; margin-bottom: 4px; }
+  .suggest button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
+</style>
+</head>
+<body>
+<header>
+  <h1>コミュ画面照合</h1>
+  <span class="stat">登録フレーム<b id="st-frames">–</b></span>
+  <span class="stat">カード<b id="st-cards">–</b></span>
+  <span class="stat">話数<b id="st-episodes">–</b></span>
+  <span class="stat">OCR<b id="st-ocr">–</b></span>
+</header>
+<main>
+  <nav role="tablist">
+    <button type="button" role="tab" id="tab-search" aria-selected="true">検索</button>
+    <button type="button" role="tab" id="tab-ingest" aria-selected="false">フレーム登録</button>
+  </nav>
+
+  <section id="view-search" class="columns">
+    <form class="panel" id="search-form">
+      <div class="drop" id="s-drop">
+        スクショをドラッグ＆ドロップ、<b>Ctrl+V</b> で貼り付け、またはファイル選択<br>
+        <input type="file" id="s-file" accept="image/*">
+      </div>
+      <div class="stage" id="s-stage" hidden><img id="s-preview" alt="検索する画像"></div>
+      <div class="row" id="s-tools" hidden>
+        <label><input type="checkbox" id="s-overlay"> 検出領域を表示</label>
+        <button type="button" id="s-clear">画像を外す</button>
+      </div>
+      <p class="hint" id="s-overlay-note" hidden></p>
+      <label class="field"><span>台詞（空なら OCR、入力すれば優先）</span><textarea id="s-text"></textarea></label>
+      <label class="field"><span>話者名（空なら OCR、入力すれば優先）</span><input type="text" id="s-speaker"></label>
+      <div class="row">
+        <label class="grow"><span class="hint">重み</span>
+          <select id="s-preset">
+            <option value="balance">バランス</option>
+            <option value="visual">背景・立ち絵重視</option>
+            <option value="text">テキスト重視</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="s-ocr" checked> OCR を使う</label>
+      </div>
+      <div class="row"><button class="primary" id="s-submit">検索</button></div>
+      <p class="message" id="s-message" role="status"></p>
+    </form>
+    <div id="s-results"></div>
+  </section>
+
+  <section id="view-ingest" class="columns" hidden>
+    <div class="panel">
+      <label class="field"><span>カード / シナリオを検索（名前・アイドル・日付。空白区切りで絞り込み）</span>
+        <input type="search" id="i-query" autocomplete="off"></label>
+      <ul class="suggest" id="i-suggest"></ul>
+    </div>
+    <form class="panel" id="ingest-form">
+      <div class="title" id="i-selected">カード / シナリオを選んでください</div>
+      <div class="id" id="i-selected-id"></div>
+      <label class="field"><span>話</span><select id="i-ep-select" disabled></select></label>
+      <div id="i-manual" hidden>
+        <label class="field"><span>話番号（例: ep01。数字だけでも可、空でも可）</span><input type="text" id="i-ep"></label>
+        <label class="field"><span>話タイトル（任意）</span><input type="text" id="i-ep-title"></label>
+      </div>
+      <div class="drop field" id="i-drop">
+        スクショをドラッグ＆ドロップ、<b>Ctrl+V</b> で貼り付け、またはファイル選択<br>
+        <input type="file" id="i-file" accept="image/*">
+      </div>
+      <div class="stage" id="i-stage" hidden><img id="i-preview" alt="登録する画像"></div>
+      <div class="row" id="i-tools" hidden><button type="button" id="i-clear">画像を外す</button></div>
+      <label class="field"><span>話者名（任意）</span><input type="text" id="i-speaker"></label>
+      <label class="field"><span>台詞（任意）</span><textarea id="i-text"></textarea></label>
+      <div class="row">
+        <label class="grow"><input type="checkbox" id="i-ocr" checked> 空欄は OCR で補う</label>
+        <button class="primary" id="i-submit">登録</button>
+      </div>
+      <p class="message" id="i-message" role="status"></p>
+      <div class="stage" id="i-done" hidden><img id="i-done-thumb" alt="登録したフレーム"></div>
+    </form>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const PRESETS = {
+  balance: null,
+  visual: { text: 0.15, speaker: 0.05, bg: 0.35, chara: 0.35, scene: 0.10 },
+  text: { text: 0.60, speaker: 0.20, bg: 0.07, chara: 0.08, scene: 0.05 },
+};
+const BARS = [["text", "台詞"], ["speaker", "話者"], ["bg", "背景"], ["chara", "立ち絵"], ["scene", "シーン"]];
+const OVERLAY = [["speaker", "話者", "#ff5c8a"], ["text", "台詞", "#ffb020"], ["bg_left", "背景", "#2fd07a"],
+  ["bg_right", "背景", "#2fd07a"], ["bg_top", "背景", "#2fd07a"], ["chara", "立ち絵", "#4aa8ff"]];
+const MAX_DATA_URL = 19 * 1024 * 1024;
+
+// 文字列は必ず textContent で入れる（innerHTML は使わない）
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined && text !== null) node.textContent = text;
+  return node;
+}
+
+function setMessage(id, text, kind) {
+  $(id).textContent = text;
+  $(id).className = "message" + (kind ? " " + kind : "");
+}
+
+async function api(path, body) {
+  const options = body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  };
+  let response;
+  try {
+    response = await fetch(path, options);
+  } catch {
+    throw new Error("サーバーに接続できません");
+  }
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error((data && data.error) || `HTTP ${response.status}`);
+  return data;
+}
+
+// ---- 統計
+
+let regions = null;
+
+function showStats(stats) {
+  $("st-frames").textContent = stats.frames;
+  $("st-cards").textContent = stats.cards;
+  $("st-episodes").textContent = stats.episodes;
+}
+
+async function loadStats() {
+  try {
+    const data = await api("/api/stats");
+    showStats(data.stats);
+    $("st-ocr").textContent = data.ocr_backend === "null" ? "なし（手入力のみ）" : data.ocr_backend;
+    regions = data.regions;
+    drawOverlay();
+  } catch (e) {
+    setMessage("s-message", e.message, "error");
+  }
+}
+
+// ---- タブ
+
+let activeTab = "search";
+
+function showTab(name) {
+  activeTab = name;
+  for (const tab of ["search", "ingest"]) {
+    $("view-" + tab).hidden = tab !== name;
+    $("tab-" + tab).setAttribute("aria-selected", String(tab === name));
+  }
+}
+$("tab-search").onclick = () => showTab("search");
+$("tab-ingest").onclick = () => showTab("ingest");
+
+// ---- 画像入力
+
+function readDataUrl(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(new Error("ファイルを読めません"));
+    reader.readAsDataURL(blob);
+  });
+}
+
+// 送信上限を超える画像だけ縮小する
+async function toDataUrl(file) {
+  let url = await readDataUrl(file);
+  if (url.length <= MAX_DATA_URL) return url;
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 2560 / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  url = canvas.toDataURL("image/png");
+  if (url.length > MAX_DATA_URL) throw new Error("画像が大きすぎます");
+  return url;
+}
+
+function imageSlot(prefix, onChange) {
+  const slot = { data: null, version: 0 };
+  slot.clear = () => {
+    slot.version++;
+    slot.data = null;
+    $(prefix + "-preview").removeAttribute("src");
+    $(prefix + "-file").value = "";
+    $(prefix + "-stage").hidden = $(prefix + "-tools").hidden = true;
+    onChange();
+  };
+  slot.set = async (file) => {
+    if (!file || !file.type.startsWith("image/")) {
+      setMessage(prefix + "-message", "画像ファイルを指定してください", "error");
+      return;
+    }
+    const version = ++slot.version;
+    try {
+      const url = await toDataUrl(file);
+      if (version !== slot.version) return;
+      slot.data = url;
+      $(prefix + "-preview").src = url;
+      $(prefix + "-stage").hidden = $(prefix + "-tools").hidden = false;
+      setMessage(prefix + "-message", "");
+      onChange();
+    } catch (e) {
+      setMessage(prefix + "-message", e.message, "error");
+    }
+  };
+  $(prefix + "-file").onchange = (e) => e.target.files[0] && slot.set(e.target.files[0]);
+  $(prefix + "-clear").onclick = slot.clear;
+  return slot;
+}
+
+let gameRect = null;
+const slots = {
+  search: imageSlot("s", () => { gameRect = null; drawOverlay(); }),
+  ingest: imageSlot("i", () => {}),
+};
+
+document.addEventListener("paste", (event) => {
+  const item = [...event.clipboardData.items].find((i) => i.type.startsWith("image/"));
+  if (!item) return;  // 文字の貼り付けはそのまま
+  event.preventDefault();
+  slots[activeTab].set(item.getAsFile());
+});
+
+// 枠の外に落としても、ブラウザがファイルを開いてしまわないようにする
+const dropZone = () => $(activeTab === "search" ? "s-drop" : "i-drop");
+const hasFiles = (event) => event.dataTransfer.types.includes("Files");
+window.addEventListener("dragover", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dropZone().classList.add("over");
+});
+window.addEventListener("dragleave", (event) => {
+  if (!event.relatedTarget) dropZone().classList.remove("over");
+});
+window.addEventListener("drop", (event) => {
+  if (!hasFiles(event)) return;
+  event.preventDefault();
+  dropZone().classList.remove("over");
+  slots[activeTab].set(event.dataTransfer.files[0]);
+});
+
+// ---- 検出領域のオーバーレイ
+
+function drawOverlay() {
+  const stage = $("s-stage"), image = $("s-preview"), note = $("s-overlay-note");
+  stage.querySelectorAll(".region").forEach((node) => node.remove());
+  const width = image.naturalWidth, height = image.naturalHeight;
+  const visible = $("s-overlay").checked && slots.search.data && regions && width;
+  note.hidden = !visible;
+  if (!visible) return;
+  let rect = gameRect;
+  if (!rect) {  // 検索前は中央の最大 16:9 とみなす
+    const w = Math.min(width, height * 16 / 9), h = w * 9 / 16;
+    rect = [(width - w) / 2, (height - h) / 2, w, h];
+  }
+  note.textContent = gameRect ? "サーバーが検出した画面の範囲で表示しています"
+    : "推定位置です（検索すると検出結果に合わせます）";
+  const [gx, gy, gw, gh] = rect;
+  for (const [key, label, color] of OVERLAY) {
+    const [x, y, w, h] = regions[key];
+    const box = el("div", "region", label);
+    box.style.left = (gx + gw * x) / width * 100 + "%";
+    box.style.top = (gy + gh * y) / height * 100 + "%";
+    box.style.width = gw * w / width * 100 + "%";
+    box.style.height = gh * h / height * 100 + "%";
+    box.style.borderColor = color;
+    box.style.background = color + "26";
+    stage.append(box);
+  }
+}
+$("s-overlay").onchange = drawOverlay;
+$("s-preview").onload = drawOverlay;
+
+// ---- 検索
+
+function hitCard(hit, rank) {
+  const card = el("article", "panel hit");
+  const body = el("div");
+  const head = el("div", "hit-head");
+  head.append(el("span", "rank", `#${rank}`), el("span", "score", `${(hit.score * 100).toFixed(1)}%`));
+  const info = hit.card;
+  for (const badge of [info.rarity, info.kind]) if (badge) head.append(el("span", "badge", badge));
+  body.append(head, el("div", "title", info.name || hit.parent_id));
+  const episode = [hit.ep, hit.ep_label, hit.ep_title].filter(Boolean).join(" ｜ ");
+  body.append(el("div", "", episode || "話不明"), el("div", "id", hit.ep_id));
+  if (hit.speaker || hit.text) {
+    body.append(el("div", "line", `${hit.speaker || "（話者なし）"}\n${hit.text || "（台詞なし）"}`));
+  }
+  for (const [key, label] of BARS) {
+    const value = hit.breakdown[key];
+    const bar = el("div", "bar"), track = el("div", "track"), fill = el("div", "fill");
+    fill.style.width = (value ?? 0) * 100 + "%";
+    track.append(fill);
+    bar.append(el("span", "", label), track,
+      el("span", "value", value === null ? "–" : `${Math.round(value * 100)}%`));
+    body.append(bar);
+  }
+  const side = el("div");
+  const thumb = el("img");
+  thumb.alt = "登録フレーム";
+  thumb.loading = "lazy";
+  thumb.onerror = () => thumb.replaceWith(el("p", "hint", "サムネイルなし"));
+  thumb.src = `/api/thumb/${encodeURIComponent(hit.frame_id)}`;
+  side.append(thumb);
+  card.append(body, side);
+  return card;
+}
+
+$("search-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const slot = slots.search, version = slot.version;
+  const body = {
+    text: $("s-text").value, speaker: $("s-speaker").value,
+    use_ocr: $("s-ocr").checked, top_k: 10,
+  };
+  if (slot.data) body.image_base64 = slot.data;
+  if (PRESETS[$("s-preset").value]) body.weights = PRESETS[$("s-preset").value];
+  $("s-submit").disabled = true;
+  $("s-results").replaceChildren();
+  setMessage("s-message", "検索中…");
+  try {
+    const result = await api("/api/search", body);
+    if (version === slot.version) {
+      gameRect = result.query.game_rect;
+      drawOverlay();
+    }
+    const query = result.query;
+    const lines = [`${result.total_frames} フレームから ${result.hits.length} 件（${result.elapsed_ms} ms）`];
+    if (query.text || query.speaker) {
+      lines.push(`使った手がかり — 話者: ${query.speaker || "-"} / 台詞: ${query.text.replace(/\n/g, " ") || "-"}`);
+    }
+    if (!result.total_frames) lines.push("「フレーム登録」タブから登録すると検索できます");
+    setMessage("s-message", lines.join("\n"));
+    $("s-results").replaceChildren(...result.hits.map((hit, i) => hitCard(hit, i + 1)));
+  } catch (e) {
+    setMessage("s-message", e.message, "error");
+  } finally {
+    $("s-submit").disabled = false;
+  }
+};
+
+// ---- 登録
+
+let selected = null;
+let suggestTimer = 0;
+let suggestSeq = 0;
+
+function selectParent(item, button) {
+  selected = item;
+  for (const other of $("i-suggest").querySelectorAll("button")) {
+    other.setAttribute("aria-pressed", String(other === button));
+  }
+  $("i-selected").textContent = `${item.rarity} ${item.name}`.trim();
+  $("i-selected-id").textContent = item.id;
+  const select = $("i-ep-select");
+  select.replaceChildren(new Option("（話を指定しない）", ""));
+  for (const e of item.episodes) {
+    select.add(new Option([e.ep, e.label, e.title].filter(Boolean).join(" ｜ "), e.ep));
+  }
+  select.add(new Option("手入力する", "manual"));
+  select.disabled = false;
+  if (!item.episodes.length) select.value = "manual";
+  $("i-ep").value = $("i-ep-title").value = "";
+  $("i-manual").hidden = select.value !== "manual";
+}
+
+$("i-ep-select").onchange = (e) => { $("i-manual").hidden = e.target.value !== "manual"; };
+
+async function suggest() {
+  const seq = ++suggestSeq;
+  try {
+    const data = await api(`/api/catalog?limit=30&q=${encodeURIComponent($("i-query").value)}`);
+    if (seq !== suggestSeq) return;  // 古い応答は捨てる
+    const items = data.items.map((item) => {
+      const row = el("li"), button = el("button");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(!!selected && selected.id === item.id));
+      button.append(el("div", "title", `${item.rarity} ${item.name}`.trim()),
+        el("div", "hint", [item.kind, item.tags.join("・"), item.date,
+          item.episodes.length ? `${item.episodes.length}話` : ""].filter(Boolean).join(" / ")));
+      button.onclick = () => selectParent(item, button);
+      row.append(button);
+      return row;
+    });
+    $("i-suggest").replaceChildren(...(items.length ? items : [el("li", "hint", "一致する候補がありません")]));
+  } catch (e) {
+    if (seq === suggestSeq) $("i-suggest").replaceChildren(el("li", "message error", e.message));
+  }
+}
+
+$("i-query").oninput = () => {
+  clearTimeout(suggestTimer);
+  suggestTimer = setTimeout(suggest, 200);
+};
+
+function normalizeEp(value) {
+  const text = value.normalize("NFKC").trim();
+  return /^\d+$/.test(text) ? "ep" + text.padStart(2, "0") : text;
+}
+
+$("ingest-form").onsubmit = async (event) => {
+  event.preventDefault();
+  if (!selected) return setMessage("i-message", "カード / シナリオを選んでください", "error");
+  const slot = slots.ingest, version = slot.version;
+  const manual = $("i-ep-select").value === "manual";
+  const body = {
+    parent_id: selected.id,
+    ep: manual ? normalizeEp($("i-ep").value) : $("i-ep-select").value,
+    ep_title: manual ? $("i-ep-title").value : "",
+    speaker: $("i-speaker").value, text: $("i-text").value, use_ocr: $("i-ocr").checked,
+  };
+  if (slot.data) body.image_base64 = slot.data;
+  if (!body.image_base64 && !body.text.trim()) {
+    return setMessage("i-message", "画像か台詞テキストが必要です", "error");
+  }
+  $("i-submit").disabled = true;
+  $("i-done").hidden = true;
+  setMessage("i-message", "登録中…");
+  try {
+    const result = await api("/api/ingest", body);
+    showStats(result.stats);
+    setMessage("i-message",
+      `登録しました（frame ${result.frame_id} / ${result.ep || "話不明"}）\n` +
+      `話者: ${result.speaker || "-"}\n台詞: ${result.text || "-"}`, "ok");
+    if (body.image_base64) {
+      $("i-done-thumb").src = `/api/thumb/${encodeURIComponent(result.frame_id)}`;
+      $("i-done").hidden = false;
+    }
+    // 続けて登録できるよう、カードと話の選択は残す
+    if (version === slot.version) slot.clear();
+    $("i-speaker").value = $("i-text").value = "";
+  } catch (e) {
+    setMessage("i-message", e.message, "error");
+  } finally {
+    $("i-submit").disabled = false;
+  }
+};
+
+loadStats();
+suggest();
+</script>
+</body>
+</html>
