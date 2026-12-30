@@ -68,15 +68,25 @@ def _update(root, a, result):
     registry_path = root / "sprites" / "registry.json"
     data_json = root / "data.json"
     wiki = None
+    fallback = False
 
     # 1. 取得 / 2. カタログ同期
     plan = None
     if not a.offline:
-        sources = load_cache(a.from_cache) if a.from_cache else fetch_all(a.save_cache)
+        sources = (load_cache(a.from_cache) if a.from_cache
+                   else fetch_all(a.save_cache, allow_wiki_fail=a.allow_wiki_fail))
         wiki = sources["wiki"]
+        fallback = wiki is None
+        if fallback:
+            reason = sources.get("wiki_error")
+            result["warnings"].append("wikiwiki.jp を取得できなかったため BRILLI@NT フォールバックモードで更新しました"
+                                      + (f"（{reason}）" if reason else ""))
         _, plan, result["sync"] = sync_catalog(
             wiki, sources["brilliant"], sources["gamedbs"], data_dir=data_dir,
             registry_path=registry_path, window_days=a.window_days)
+        failed = result["sync"]["detail_failed"]
+        if failed:
+            result["warnings"].append(f"カード詳細を読めず追加できなかったカードがあります（{len(failed)}件）")
 
     # 3. スプライト生成
     if plan and any(plan.values()):
@@ -91,6 +101,8 @@ def _update(root, a, result):
     if a.fetch_episodes > 0:
         if a.offline:
             result["warnings"].append("--offline のため、エピソードは取得していません")
+        elif fallback:
+            result["warnings"].append("wikiwiki.jp を取得できないため、エピソードは取得していません")
         else:
             try:
                 got = result["episodes"] = fetch_episodes(
@@ -107,7 +119,8 @@ def _update(root, a, result):
     # 4. data.json
     prev = load_json(data_json)
     data, report = build_site_data(data_dir=data_dir, registry_path=registry_path, wiki=wiki,
-                                   today=a.today, prev=prev, preserve_updated=a.preserve)
+                                   today=a.today, prev=prev, preserve_updated=a.preserve,
+                                   keep_event_images=fallback)
     for key, label in BUILD_WARNINGS:
         result["warnings"].extend(f"{label}: {x}" for x in report[key])
     lost = _lost_images(prev, data)
@@ -177,7 +190,14 @@ def render_markdown(result):
     if sync is None:
         lines += ["カタログ同期は実行していません。", ""]
     else:
+        if sync.get("mode") == "brilliant_fallback":
+            lines += ["> **BRILLI@NT フォールバックモード**: wikiwiki.jp を取得できなかったため、コミュ数の判定・"
+                      "新規イベントと未反映ピックアップの検知・各話タイトルの取得はしていません。", ""]
         lines += _section("追加カード", sync["added"])
+        for key, title in (("needs_commu_check", "コミュの有無を確認してください（サポート）"),
+                           ("detail_failed", "詳細ページを読めず追加しなかったカード")):
+            if sync.get(key):
+                lines += _section(title, sync[key])
         lines += ["## 除外カード", ""]
         lines += _section("一覧から削除（コミュなし）", sync["removed_no_commu"], 3)
         lines += _section("追加しなかった（コミュなし）", sync["excluded_no_commu"], 3)
@@ -235,6 +255,8 @@ def main(argv=None):
     source.add_argument("--from-cache", metavar="DIR", help="取得せず、キャッシュから読む")
     source.add_argument("--save-cache", metavar="DIR", help="取得結果を保存する")
     ap.add_argument("--window-days", type=_window, default=30, help="追加対象の日数。all で全期間（既定: 30）")
+    ap.add_argument("--allow-wiki-fail", action="store_true",
+                    help="wiki を取得できなくても、BRILLI@NT の情報だけで更新する")
     ap.add_argument("--skip-sprites", action="store_true", help="画像を生成しない")
     ap.add_argument("--today", help="meta.updated に入れる日付（既定: 今日）")
     ap.add_argument("--preserve-updated-if-unchanged", dest="preserve", action="store_true", default=True,

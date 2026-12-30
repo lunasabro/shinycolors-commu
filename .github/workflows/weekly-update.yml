@@ -49,7 +49,7 @@ jobs:
           WINDOW_DAYS: ${{ inputs.window_days }}
           FETCH_EPISODES: ${{ inputs.fetch_episodes || '15' }} # schedule では inputs が空
         run: |
-          args=(--report-md work/update_report.md)
+          args=(--report-md work/update_report.md --allow-wiki-fail)
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ -n "$WINDOW_DAYS" ]; then args+=(--window-days "$WINDOW_DAYS"); fi
           args+=(--fetch-episodes "$FETCH_EPISODES" --episodes-delay 5.0)

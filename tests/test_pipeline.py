@@ -21,8 +21,8 @@ from PIL import Image  # noqa: E402
 from pipeline import build_sprites as sprites_mod  # noqa: E402
 from pipeline import models  # noqa: E402
 from pipeline.build_site_data import COLS, build_site_data  # noqa: E402
-from pipeline.fetch_sources import (parse_brilliant_html, parse_gamedbs_html,  # noqa: E402
-                                    parse_wiki_gasha_html, parse_wiki_list_html)
+from pipeline.fetch_sources import (parse_brilliant_card_detail_html, parse_brilliant_html,  # noqa: E402
+                                    parse_gamedbs_html, parse_wiki_gasha_html, parse_wiki_list_html)
 from pipeline.html_dom import parse_html  # noqa: E402
 from pipeline.sync_catalog import sync_catalog  # noqa: E402
 from pipeline.validate import check_row_drop, validate_all  # noqa: E402
@@ -262,6 +262,24 @@ class ParseBrilliantTest(unittest.TestCase):
         ])
 
 
+class ParseBrilliantDetailTest(unittest.TestCase):
+    def test_support(self):
+        html = f"""<ul><li>カードタイプ：SSRサポートアイドル</li>
+          <li>登場日：2026 年 10 月 30 日</li><li>アイドル：{MANO}</li></ul>"""
+        self.assertEqual(parse_brilliant_card_detail_html(html),
+                         dict(rarity="SSR", kind="S", date="2026-10-30", idol=MANO))
+
+    def test_produce_and_zero_padding(self):
+        for value in ("2026年4月5日", "2026/4/5"):
+            html = f"<ul><li>カードタイプ：URプロデュースアイドル</li><li>登場日：{value}</li></ul>"
+            self.assertEqual(parse_brilliant_card_detail_html(html),
+                             dict(rarity="UR", kind="P", date="2026-04-05", idol=""))
+
+    def test_missing(self):
+        self.assertEqual(parse_brilliant_card_detail_html("<li>登場日：未定</li>"),
+                         dict(rarity="", kind="", date="", idol=""))
+
+
 class ParseGamedbsTest(unittest.TestCase):
     def test_parse(self):
         html = f"""
@@ -291,7 +309,7 @@ def wiki_card(name, kind="S", idol=MANO, date="2026-12-01", commu=3, gacha="", g
 
 class SyncCatalogTest(TempDirTestCase):
     def run_sync(self, cards, wiki_cards, brilliant=(), gamedbs=(), curation=None, images=None,
-                 pickups=(), **kwargs):
+                 pickups=(), no_wiki=False, **kwargs):
         data = self.root / "data"
         models.dump_yaml(MASTER, data / "master.yaml")
         models.dump_yaml(cards, data / "cards.yaml")
@@ -299,7 +317,7 @@ class SyncCatalogTest(TempDirTestCase):
         models.dump_yaml(curation or {}, data / "curation.yaml")
         registry = self.root / "registry.json"
         models.dump_json({"tile": [240, 135], "cols": 2, "sheets": {}, "images": images or {}}, registry)
-        wiki = {"cards": list(wiki_cards), "pickups": list(pickups)}
+        wiki = None if no_wiki else {"cards": list(wiki_cards), "pickups": list(pickups)}
         return sync_catalog(wiki, list(brilliant), list(gamedbs), data_dir=data, registry_path=registry, **kwargs)
 
     def saved(self):
@@ -388,6 +406,50 @@ class SyncCatalogTest(TempDirTestCase):
         result, _, _ = self.run_sync([card("既存")], [wiki_card("新規", date="2026-12-10")], dry_run=True)
         self.assertEqual(len(result), 2)
         self.assertEqual(list(self.saved()), ["既存"])
+
+    def test_brilliant_fallback(self):
+        def item(name, kind="S", year=2026, colls=()):
+            return dict(url=f"https://b.example/{name}", name=name, idols=[MANO], colls=list(colls),
+                        kind=kind, thumb=f"https://b.example/{name}.jpg", year=year)
+
+        # 年の古い順に並んでいても、新しい年から調べる
+        brilliant = [item("対象外の年", year=2024), item("古6", year=2025),
+                     item("新サポ", colls=["ワーキングスナップ", "対象外のタグ"]), item("新プロ", kind="P"),
+                     item("既存", colls=["パラレルコレクション"])]
+        brilliant += [item(f"古{i}") for i in range(1, 6)]
+        fetched = []
+
+        def fetcher(url):
+            name = url.rsplit("/", 1)[1]
+            fetched.append(name)
+            return dict(rarity="SSR", kind="P" if name == "新プロ" else "S", idol=MANO,
+                        date="2020-01-01" if name.startswith("古") else "2026-12-10")
+
+        _, plan, report = self.run_sync([card("既存")], [], brilliant=brilliant, no_wiki=True,
+                                        detail_fetcher=fetcher)
+        saved = self.saved()
+        self.assertEqual(report["mode"], "brilliant_fallback")
+        self.assertEqual(sorted(saved), sorted(["既存", "新サポ", "新プロ"]))
+        self.assertEqual(saved["新サポ"]["coll"], ["ワーキングスナップ"])
+        self.assertEqual(saved["新サポ"]["link"], "https://b.example/新サポ")
+        self.assertEqual(saved["既存"]["coll"], ["パラレルコレクション"])
+        self.assertEqual(report["needs_commu_check"], [f"2026-12-10 サポート SSR 【新サポ】{MANO}"])
+        # 古いカードが5件続いたら打ち切る
+        self.assertEqual(fetched, ["新サポ", "新プロ"] + [f"古{i}" for i in range(1, 6)])
+        self.assertEqual(sorted(p["link"] for p in plan["brilliant"]),
+                         sorted(f"https://b.example/{n}" for n in ("新サポ", "新プロ", "既存")))
+        self.assertEqual((report["new_events"], report["unlisted_pickups"]), ([], []))
+
+    def test_brilliant_fallback_detail_failure(self):
+        brilliant = [dict(url="https://b.example/x", name="新規", idols=[MANO], colls=[], kind="S", thumb="")]
+
+        def fetcher(url):
+            raise RuntimeError("boom")
+
+        result, _, report = self.run_sync([card("既存")], [], brilliant=brilliant, no_wiki=True,
+                                          detail_fetcher=fetcher)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(len(report["detail_failed"]), 1)
 
 
 # ---- build_sprites -------------------------------------------------------------
@@ -565,6 +627,12 @@ class BuildSiteDataTest(SiteFixture):
         self.assertEqual(self.rows_by_name(data)["お祭り"]["img"], ["n1", 1])
         self.assertEqual(report["event_from_reward"], 1)
         self.assertEqual(data["meta"]["support_wiki"], "2026-12-20")
+
+    def test_keep_event_images_without_wiki(self):
+        wiki = {"cards": [wiki_card("夢の約束", get="シナリオ")]}
+        prev, _ = self.build(wiki=wiki, today="2026-12-30")
+        data, _ = self.build(today="2026-12-30", prev=prev, keep_event_images=True)
+        self.assertEqual(self.rows_by_name(data)["お祭り"]["img"], ["n1", 1])
 
     def test_stateless(self):
         expected, _ = self.build(today="2026-12-30")

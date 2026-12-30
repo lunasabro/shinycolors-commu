@@ -91,10 +91,11 @@ def _reward_resolver(wiki, cards, idols, units, card_image):
 
 # ---- 本体 ------------------------------------------------------------------
 def build_site_data(*, data_dir=DATA_DIR, registry_path=REGISTRY_PATH, wiki=None, today=None,
-                    prev=None, preserve_updated=False):
+                    prev=None, preserve_updated=False, keep_event_images=False):
     """data.json の内容を作る。戻り値は (data, report)。ファイルは書かない。
 
     wiki は fetch_wiki の結果、prev は前回の data.json の内容（どちらもなくてよい）。
+    keep_event_images は wiki を取得できなかったとき用で、報酬カードから引くイベント画像を prev から引き継ぐ。
     """
     data_dir, registry_path = Path(data_dir), Path(registry_path)
     master = load_master(data_dir / "master.yaml")
@@ -127,6 +128,11 @@ def build_site_data(*, data_dir=DATA_DIR, registry_path=REGISTRY_PATH, wiki=None
     idols = {t for c in cards for t in c["tags"]}
     reward_image = _reward_resolver(wiki or {}, cards, idols, master["units"], card_image)
 
+    prev_images = {}
+    if keep_event_images and prev and "id" in prev["cols"]:
+        i_id, i_img = prev["cols"].index("id"), prev["cols"].index("img")
+        prev_images = {r[i_id]: r[i_img] for r in prev["rows"]}
+
     rows = []
     for x in cards + scenarios:
         cur = curation.get(x["id"]) or {}
@@ -143,7 +149,7 @@ def build_site_data(*, data_dir=DATA_DIR, registry_path=REGISTRY_PATH, wiki=None
             # カードの link は画像の登録前でも普通なので、未登録として報告するのはシナリオだけ
             img = image_of(images, own) if is_card else lookup(own, x["id"])
             if not img and not own and x["kind"] == EVENT:
-                img = reward_image(dict(x, tags=tags))
+                img = reward_image(dict(x, tags=tags)) or prev_images.get(x["id"])
                 if img:
                     report["event_from_reward"] += 1
         if not img and x["kind"] == EVENT:

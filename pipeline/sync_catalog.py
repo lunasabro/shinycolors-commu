@@ -20,7 +20,7 @@ import sys
 from pathlib import Path
 from urllib.parse import quote, unquote
 
-from .fetch_sources import fetch_all, load_cache
+from .fetch_sources import fetch_all, fetch_brilliant_card_detail, load_cache
 from .models import (DATA_DIR, ROOT, dump_json, dump_yaml, image_of, iso, load_json, load_master, load_yaml,
                      make_id, norm, normalize_title, people_of, similar, split_tags, to_date)
 
@@ -30,6 +30,8 @@ CARD_KINDS = (P, S)
 KIND_OF = {"P": P, "S": S}
 FUZZY = 0.8
 REGISTRY_PATH = ROOT / "sprites" / "registry.json"
+OLD_LIMIT = 5      # フォールバックで、期間より古いカードがこの回数続いたら打ち切る
+FAILURE_LIMIT = 5  # フォールバックで、詳細ページの取得にこの回数続けて失敗したら打ち切る
 
 
 def _key(name):
@@ -72,12 +74,87 @@ def _sort_cards(cards):
     cards.sort(key=lambda x: x["date"], reverse=True)
 
 
+def _add_from_brilliant(cards, brilliant, since, master, detail_fetcher, report):
+    """wiki が使えないときに、BRILLI@NT にあって未登録のカードを cards に追加する。"""
+    years = [c["year"] for c in brilliant if c.get("year")]
+    recent = [c for c in brilliant if not years or (c.get("year") or 0) >= max(years) - 1]
+    recent.sort(key=lambda c: c.get("year") or 0, reverse=True)  # 同じ年の中は掲載順（新しい順）
+
+    links = {_url_key(x["link"]) for x in cards if x.get("link")}
+    ids = {x["id"] for x in cards}
+    existing = list(cards)
+    old = failures = 0
+    for c in recent:
+        idols = c["idols"]
+        if not idols or _url_key(c["url"]) in links:
+            continue
+        name = normalize_title(c["name"])
+
+        def registered(kind):
+            return any(x["kind"] == kind and set(idols) & set(x["tags"]) and _key(x["name"]) == _key(name)
+                       for x in cards)
+
+        if registered(KIND_OF[c["kind"]]):
+            continue
+        source = f'【{name}】{"・".join(idols)}'
+        try:
+            detail = detail_fetcher(c["url"])
+        except Exception as e:
+            report["detail_failed"].append(f"{source}（{e}）")
+            failures += 1
+            if failures >= FAILURE_LIMIT:
+                break
+            continue
+        failures = 0
+
+        if not detail["date"]:
+            report["detail_failed"].append(f"{source}（登場日がありません: {c['url']}）")
+            continue
+        d = to_date(detail["date"])
+        if since is not None and d < since:
+            old += 1
+            report["older_unregistered"].append(f'{d.isoformat()} {source}')
+            if old >= OLD_LIMIT:
+                break
+            continue
+        old = 0
+
+        kc = detail["kind"] or c["kind"]
+        kind = KIND_OF[kc]
+        if registered(kind):
+            continue
+        if not detail["rarity"]:
+            report["detail_failed"].append(f"{source}（レアリティがありません: {c['url']}）")
+            continue
+        label = f'{d.isoformat()} {kind[:-4]} {detail["rarity"]} {source}'
+        for x in existing:
+            if x["kind"] == kind and set(idols) & set(x["tags"]) and similar(name, x["name"]) >= FUZZY:
+                report["fuzzy_candidates"].append(f'{label} ≈ 【{x["name"]}】（{x["id"]}）追加した')
+        card_id = make_id(kind, idols, d, name, master=master)
+        if card_id in ids:
+            raise ValueError(f"ID が重複しています: {card_id}")
+        ids.add(card_id)
+        card = dict(id=card_id, kind=kind, rarity=detail["rarity"], name=name, date=d.isoformat(),
+                    tags=list(idols))
+        coll = [t for t in c["colls"] if t in master["collections"]]
+        if coll:
+            card["coll"] = coll
+        card["link"] = c["url"]
+        cards.append(card)
+        report["added"].append(label)
+        if kind == S:
+            report["needs_commu_check"].append(label)
+
+
 def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=REGISTRY_PATH,
-                 window_days=30, dry_run=False):
+                 window_days=30, dry_run=False, detail_fetcher=None):
     """data_dir の cards.yaml を更新する。戻り値は (updated_cards, sprite_plan, report)。
 
     window_days は、登録済みカードの最新実装日の何日前以降を追加対象にするか（None なら全期間）。
+    wiki が None なら BRILLI@NT フォールバックモード。新規カードは BRILLI@NT の詳細ページから
+    追加し（detail_fetcher(url) で取得）、wiki に依存する処理はしない。
     """
+    fallback = wiki is None
     data_dir = Path(data_dir)
     cards_path = data_dir / "cards.yaml"
     cards = load_yaml(cards_path)
@@ -92,9 +169,10 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
     master = load_master(data_dir / "master.yaml")
 
     cards = [dict(c, date=iso(c.get("date")), tags=split_tags(c.get("tags"))) for c in cards]
-    wiki_cards = wiki["cards"]
+    wiki_cards = [] if fallback else wiki["cards"]  # 空なら wiki に依存する処理は何もしない
 
-    report = dict(removed_no_commu=[], kept_no_commu_with_curation=[], added=[], excluded_no_commu=[],
+    report = dict(mode="brilliant_fallback" if fallback else "full", needs_commu_check=[], detail_failed=[],
+                  removed_no_commu=[], kept_no_commu_with_curation=[], added=[], excluded_no_commu=[],
                   fuzzy_candidates=[], older_unregistered=[], coll_changed=[], links_added=0,
                   fuzzy_matches=[], new_events=[], unlisted_pickups=[], no_image=[])
 
@@ -146,6 +224,10 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
         cards.append(dict(id=card_id, kind=kind, rarity=c["rarity"], name=name, date=d.isoformat(), tags=[idol]))
         report["added"].append(label)
 
+    if fallback:
+        _add_from_brilliant(cards, brilliant, since, master, detail_fetcher or fetch_brilliant_card_detail,
+                            report)
+
     seen = set()
     for x in cards:
         if x["id"] in seen:
@@ -175,7 +257,11 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
 
         if "coll_override" not in (curation.get(x["id"]) or {}):
             coll = []
-            if w and w.get("gacha") in master["gacha_to_coll"]:
+            if fallback:
+                # wiki 由来の区分は上書きせず、空のときだけ補う
+                if b and not split_tags(x.get("coll")):
+                    coll = [t for t in b["colls"] if t in master["collections"]]
+            elif w and w.get("gacha") in master["gacha_to_coll"]:
                 coll = [master["gacha_to_coll"][w["gacha"]]]
             elif b:
                 coll = [t for t in b["colls"] if t in master["brilliant_only_colls"]]
@@ -232,7 +318,7 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
 
     listed = {(_key(c["name"]), c["idol"]) for c in wiki_cards}
     known = sorted({c["idol"] for c in wiki_cards}, key=len, reverse=True)
-    for pickup in wiki.get("pickups", []):
+    for pickup in [] if fallback else wiki.get("pickups", []):
         # ガシャ表のセルは説明文が続けて入っていることがあるので、既知のアイドル名で切り出す
         idol = next((i for i in known if pickup["idol"].startswith(i)), None)
         if not idol or (since and to_date(pickup["start"]) < since) or (_key(pickup["name"]), idol) in listed:

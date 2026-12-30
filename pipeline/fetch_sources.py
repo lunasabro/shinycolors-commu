@@ -12,6 +12,7 @@ import http.client
 import re
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -255,9 +256,10 @@ def fetch_wiki():
 
 
 # ---- BRILLI@NT --------------------------------------------------------------
-def parse_brilliant_html(html_text, base_url=BRILLIANT_ORIGIN + "/card/"):
+def parse_brilliant_html(html_text, base_url=BRILLIANT_ORIGIN + "/card/", year=None):
     """年別カード一覧を解析して [{url, name, idols, colls, kind, thumb}] を返す。
 
+    year を渡すと各項目に year も含める。
     URL はブラウザの new URL().href と同じように %エンコードする（registry.json のキーに合わせる）。
     """
     def absolute(href):
@@ -280,7 +282,38 @@ def parse_brilliant_html(html_text, base_url=BRILLIANT_ORIGIN + "/card/"):
             "kind": "P" if "プロデュース" in meta else "S",
             "thumb": absolute(src) if src else "",
         })
+        if year is not None:
+            out[-1]["year"] = year
     return out
+
+
+def parse_brilliant_card_detail_html(html_text):
+    """カード詳細ページを解析して {rarity, kind, date, idol} を返す。見つからない項目は ""。"""
+    out = {"rarity": "", "kind": "", "date": "", "idol": ""}
+    for li in parse_html(html_text).find_all("li"):
+        label, sep, value = unicodedata.normalize("NFKC", li.text).partition(":")
+        label, value = _strip_spaces(label), _strip_spaces(value)
+        if not sep:
+            continue
+        if label == "カードタイプ":
+            m = re.search(r"UR|SSR|SR|R", value)
+            out["rarity"] = m.group() if m else ""
+            out["kind"] = "P" if "プロデュース" in value else "S" if "サポート" in value else ""
+        elif label == "登場日":
+            m = re.match(r"([0-9]{4})[年/]([0-9]{1,2})[月/]([0-9]{1,2})", value)
+            if m:
+                try:
+                    out["date"] = datetime.date(*map(int, m.groups())).isoformat()
+                except ValueError:
+                    pass  # 存在しない日付は、見つからなかった扱い
+        elif label == "アイドル":
+            out["idol"] = value
+    return out
+
+
+def fetch_brilliant_card_detail(url):
+    """カード詳細ページを取得して parse_brilliant_card_detail_html の結果を返す。"""
+    return parse_brilliant_card_detail_html(http_get(url))
 
 
 def _year_pages(html_text, base_url):
@@ -289,7 +322,7 @@ def _year_pages(html_text, base_url):
 
 
 def fetch_brilliant():
-    """[{url, name, idols, colls, kind, thumb}] を返す。"""
+    """[{url, name, idols, colls, kind, thumb, year}] を返す。"""
     index_url, html = _get_following_refresh(BRILLIANT_ORIGIN + "/card/")
     years = _year_pages(html, index_url)
     if re.search(r"/card/[0-9]{4}\.html$", urlsplit(index_url).path):
@@ -308,7 +341,8 @@ def fetch_brilliant():
             if fallback and e.status == 404:
                 continue
             raise
-        for c in parse_brilliant_html(page, url):
+        m = re.search(r"/card/([0-9]{4})\.html$", urlsplit(url).path)
+        for c in parse_brilliant_html(page, url, year=int(m.group(1)) if m else None):
             cards[c["url"]] = c
 
     if len(cards) < MIN_BRILLIANT:
@@ -397,11 +431,20 @@ def fetch_gamedbs_still_url(page_url):
 
 
 # ---- まとめて取得・キャッシュ -----------------------------------------------
-def fetch_all(cache_dir=None):
-    """{wiki, brilliant, gamedbs} を返す。cache_dir があれば、取得できた分から保存する。"""
+def fetch_all(cache_dir=None, allow_wiki_fail=False):
+    """{wiki, brilliant, gamedbs} を返す。cache_dir があれば、取得できた分から保存する。
+
+    allow_wiki_fail なら wiki の失敗では止まらず、wiki を None、wiki_error に理由を入れる。
+    """
     data = {}
     for key, fetch in (("wiki", fetch_wiki), ("brilliant", fetch_brilliant), ("gamedbs", fetch_gamedbs)):
-        data[key] = fetch()
+        try:
+            data[key] = fetch()
+        except Exception as e:
+            if not (allow_wiki_fail and key == "wiki"):
+                raise
+            data.update(wiki=None, wiki_error=str(e))
+            continue
         if cache_dir:
             dump_json(data[key], Path(cache_dir) / CACHE_FILES[key])
     return data
