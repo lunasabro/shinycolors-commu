@@ -204,15 +204,23 @@ class MatcherStore:
     # ---- 書き込み
 
     def add_frame(
-        self, parent_id, ep="", ep_title="", seq=0, speaker="", text="",
+        self, parent_id, ep="", ep_title="", seq: int | None = 0, speaker="", text="",
         bg_vec=None, chara_vec=None, scene_vec=None, thumb_webp=None, source_path="",
     ) -> int:
-        values = _row_values(dict(
+        """1 フレームを登録して id を返す。seq=None は同じ親・話の最大値 + 1 を採番する。"""
+        values = list(_row_values(dict(
             parent_id=parent_id, ep=ep, ep_title=ep_title, seq=seq, speaker=speaker, text=text,
             bg_vec=bg_vec, chara_vec=chara_vec, scene_vec=scene_vec,
             thumb_webp=thumb_webp, source_path=source_path,
-        ))
+        )))
         with self.conn:
+            if seq is None:
+                # 採番と INSERT の間に他の接続が書けないよう、先に書き込みロックを取る
+                self.conn.execute("BEGIN IMMEDIATE")
+                values[_INSERT_COLUMNS.index("seq")] = self.conn.execute(
+                    "SELECT COALESCE(MAX(seq), 0) + 1 FROM frames WHERE parent_id = ? AND ep = ?",
+                    values[:2],  # parent_id, ep
+                ).fetchone()[0]
             return self.conn.execute(_INSERT_SQL, values).lastrowid
 
     def add_frames_bulk(self, records: list[dict]) -> int:
@@ -246,7 +254,64 @@ class MatcherStore:
                 (str(new_parent_id), str(ep or ""), title, title, old_parent_id),
             ).rowcount
 
+    def update_frame(self, frame_id: int, parent_id=None, ep=None, ep_title=None,
+                     speaker=None, text=None) -> bool:
+        """指定した項目だけを更新する（None は変更しない）。対象がなければ False。"""
+        if parent_id is not None and not str(parent_id):
+            raise ValueError("parent_id は空にできません")
+        fields = {
+            name: str(value)
+            for name, value in (("parent_id", parent_id), ("ep", ep), ("ep_title", ep_title),
+                                ("speaker", speaker), ("text", text))
+            if value is not None
+        }
+        if "text" in fields:  # 検索用の列も作り直す（FTS5 はトリガが追従する）
+            fields["text_norm"] = normalize_commu_text(fields["text"])
+            fields["grams_text"] = " ".join(make_grams_list(fields["text"]))
+        if not fields:
+            row = self.conn.execute("SELECT 1 FROM frames WHERE id = ?", (int(frame_id),))
+            return row.fetchone() is not None
+        sql = f"UPDATE frames SET {', '.join(f'{name} = ?' for name in fields)} WHERE id = ?"
+        with self.conn:
+            return self.conn.execute(sql, (*fields.values(), int(frame_id))).rowcount > 0
+
+    def delete_frame(self, frame_id: int) -> bool:
+        with self.conn:
+            cur = self.conn.execute("DELETE FROM frames WHERE id = ?", (int(frame_id),))
+            return cur.rowcount > 0
+
     # ---- 読み込み
+
+    def search_frames(self, parent_id: str = "", q: str = "", limit: int = 50,
+                      offset: int = 0, include_pending: bool = False) -> dict:
+        """一覧表示用。新しい順の {total, items}。total は limit/offset を掛ける前の件数。
+
+        q は台詞・話者・parent_id・話タイトルの部分一致（英字の大小は区別しない）。
+        """
+        where, args = [], []
+        if not include_pending:
+            where.append(f"NOT ({_IS_PENDING})")
+        if parent_id:
+            where.append("parent_id = ?")
+            args.append(parent_id)
+        if q:
+            # LIKE と違い、instr は % や _ をそのまま文字として扱う
+            columns = ("text", "speaker", "parent_id", "ep_title")
+            where.append("(" + " OR ".join(f"instr(lower({c}), lower(?))" for c in columns) + ")")
+            args.extend([q] * len(columns))
+        condition = f" WHERE {' AND '.join(where)}" if where else ""
+        total = self.conn.execute(f"SELECT COUNT(*) FROM frames{condition}", args).fetchone()[0]
+        visual = " OR ".join(f"{c} IS NOT NULL" for c in _VEC_COLUMNS)
+        rows = self.conn.execute(
+            "SELECT id, parent_id, ep, ep_title, seq, speaker, text, "
+            f"({visual}) AS has_visual, created_at FROM frames{condition} "
+            "ORDER BY id DESC LIMIT ? OFFSET ?",
+            [*args, max(int(limit), 0), max(int(offset), 0)],
+        )
+        return {
+            "total": total,
+            "items": [{**dict(r), "has_visual": bool(r["has_visual"])} for r in rows],
+        }
 
     def list_frames(self, parent_id: str, ep: str | None = None, limit: int = 100) -> list[dict]:
         """親（と話）のフレームを seq, id 順で返す。ep=None は全話。"""

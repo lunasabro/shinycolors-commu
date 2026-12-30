@@ -2,7 +2,7 @@
 
 使い方:
   python -m matcher.server [--host 127.0.0.1] [--port 8765] [--db work/matcher.db]
-                           [--ocr auto|rapidocr|tesseract|null]
+                           [--ocr auto|winocr|rapidocr|tesseract|null]
 
 POST は Content-Type: application/json だけを受け付ける（他サイトのページから
 ブラウザ経由で DB を書き換えられないようにするため）。
@@ -27,7 +27,6 @@ from urllib.parse import parse_qs, urlsplit
 from PIL import Image, ImageOps
 
 from .features import VisualFeatureExtractor
-from .ingest import _last_seq
 from .layout import REGIONS, make_thumbnail_webp
 from .ocr import extract_text_and_speaker, get_ocr_backend
 from .search import CatalogLookup, MatcherEngine
@@ -139,6 +138,20 @@ def _interval(body: dict) -> float:
     return float(value)
 
 
+def _frame_id(body: dict) -> int:
+    value = body.get("frame_id")
+    if type(value) is not int or not 1 <= value < 10**18:
+        raise ApiError("frame_id は正の整数にしてください")
+    return value
+
+
+def _query_int(query: dict, key: str, default: int) -> int:
+    try:
+        return int(query.get(key, [str(default)])[0])
+    except ValueError:
+        raise ApiError(f"{key} は整数にしてください") from None
+
+
 def _pending_id(body: dict, key: str) -> str:
     value = _string(body, key, 500)
     if not value.startswith(PENDING_PREFIX) or value == PENDING_PREFIX:
@@ -242,7 +255,7 @@ class MatcherApp:
                     scene_vec=features["scene"],
                     thumb_webp=make_thumbnail_webp(image),
                 )
-            record.update(speaker=speaker, text=text, seq=_last_seq(self.store, parent_id, ep) + 1)
+            record.update(speaker=speaker, text=text, seq=None)  # seq はストアが採番する
             frame_id = self.store.add_frame(**record)
             self.engine.invalidate_cache()
             stats = self.store.stats()
@@ -255,6 +268,59 @@ class MatcherApp:
             "text": text,
             "stats": stats,
         }
+
+    # ---- 登録済みフレーム
+
+    def _with_catalog(self, frame: dict) -> dict:
+        """カード情報と話の表示名を足す。保存された話タイトルがなければカタログのもの。"""
+        episode = self.catalog.episode(frame["parent_id"], frame["ep"])
+        return {
+            **frame,
+            "ep_title": frame["ep_title"] or episode["title"],
+            "ep_label": episode["label"],
+            "card": self.catalog.card(frame["parent_id"]),
+        }
+
+    def frames(self, parent_id: str, q: str, limit: int, offset: int) -> dict:
+        with self.lock:
+            found = self.store.search_frames(parent_id, q, limit, offset)
+        return {"total": found["total"], "items": [self._with_catalog(f) for f in found["items"]]}
+
+    def frame_update(self, body: dict) -> dict:
+        frame_id = _frame_id(body)
+        limits = {"parent_id": 500, "ep": 50, "ep_title": 200, "speaker": 100, "text": 5000}
+        # 省略（null）した項目は変えない。空文字はその項目を消す
+        changes = {k: _string(body, k, n) for k, n in limits.items() if body.get(k) is not None}
+        if not changes:
+            raise ApiError("変更する項目を指定してください")
+        if "parent_id" in changes and not self.catalog.has(changes["parent_id"]):
+            raise ApiError(f"カタログにない ID です: {changes['parent_id']}")
+        with self.lock:
+            current = self.store.get_frame(frame_id)
+            if current is None:
+                raise ApiError("フレームがありません", 404)
+            parent_id = changes.get("parent_id", current["parent_id"])
+            ep = changes.get("ep", current["ep"])
+            # カードや話を移したのに、前の話のタイトルが残らないようにする
+            if (parent_id, ep) != (current["parent_id"], current["ep"]):
+                changes.setdefault("ep_title", self.catalog.episode(parent_id, ep)["title"])
+            if not self.store.update_frame(frame_id, **changes):
+                raise ApiError("フレームがありません", 404)
+            self.engine.invalidate_cache()
+            row = self.store.get_frame(frame_id)
+            stats = self.store.stats()
+        keys = ("id", "parent_id", "ep", "ep_title", "seq", "speaker", "text", "created_at")
+        frame = {k: row[k] for k in keys}
+        frame["has_visual"] = any(row[k] is not None for k in ("bg_vec", "chara_vec", "scene_vec"))
+        return {"updated": True, "frame": self._with_catalog(frame), "stats": stats}
+
+    def frame_delete(self, body: dict) -> dict:
+        frame_id = _frame_id(body)
+        with self.lock:
+            if not self.store.delete_frame(frame_id):
+                raise ApiError("フレームがありません", 404)
+            self.engine.invalidate_cache()
+            return {"deleted": True, "stats": self.store.stats()}
 
     # ---- 自動収集
 
@@ -384,6 +450,12 @@ class _Handler(BaseHTTPRequestHandler):
             except ValueError:
                 raise ApiError("limit は整数にしてください") from None
             self._json(app.find_catalog(query.get("q", [""])[0][:200], max(1, min(limit, 100))))
+        elif url.path == "/api/frames":
+            query = parse_qs(url.query)
+            limit = max(1, min(_query_int(query, "limit", 50), 200))
+            offset = max(0, min(_query_int(query, "offset", 0), 10**18))
+            self._json(app.frames(query.get("parent_id", [""])[0][:500],
+                                  query.get("q", [""])[0].strip()[:200], limit, offset))
         elif match := re.fullmatch(r"/api/thumb/([0-9]{1,18})", url.path):
             thumb = app.thumbnail(int(match[1]))
             if not thumb:
@@ -400,6 +472,8 @@ class _Handler(BaseHTTPRequestHandler):
         routes = {
             "/api/search": app.search,
             "/api/ingest": app.ingest,
+            "/api/frames/update": app.frame_update,
+            "/api/frames/delete": app.frame_delete,
             "/api/watch/start": app.watch_start,
             "/api/watch/stop": app.watch_stop,
             "/api/pending/assign": app.pending_assign,
@@ -492,7 +566,8 @@ def main(argv=None) -> int:
     ap.add_argument("--host", default="127.0.0.1")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--db", default=str(DEFAULT_DB))
-    ap.add_argument("--ocr", choices=("auto", "rapidocr", "tesseract", "null"), default="auto")
+    ap.add_argument("--ocr", choices=("auto", "winocr", "windows", "rapidocr", "tesseract", "null"),
+                    default="auto")
     a = ap.parse_args(argv)
 
     try:

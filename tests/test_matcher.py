@@ -463,7 +463,60 @@ class OcrSpeakerTest(unittest.TestCase):
         self.assertEqual((read["speaker"], read["text"]), ("", ""))
 
 
-class ServerApiTest(unittest.TestCase):
+class FrameEditStoreTest(unittest.TestCase):
+    def setUp(self):
+        self.store = open_store(self, temp_dir(self) / "m.db")
+        self.first = self.store.add_frame("p:a", ep="ep01", ep_title="はじまり", speaker=SPEAKER, text=LINE)
+        self.second = self.store.add_frame("p:b", text="夕焼けがきれいですね", bg_vec=np.ones(256))
+        self.pending = self.store.add_frame("_pending:x", text=LINE)
+
+    def ids(self, **kwargs):
+        return [f["id"] for f in self.store.search_frames(**kwargs)["items"]]
+
+    def test_search_frames(self):
+        found = self.store.search_frames()
+        self.assertEqual((found["total"], [f["id"] for f in found["items"]]),
+                         (2, [self.second, self.first]))
+        self.assertEqual([f["has_visual"] for f in found["items"]], [True, False])
+        self.assertEqual(set(found["items"][0]), {
+            "id", "parent_id", "ep", "ep_title", "seq", "speaker", "text", "has_visual", "created_at"})
+        self.assertEqual(self.ids(include_pending=True), [self.pending, self.second, self.first])
+        self.assertEqual(self.ids(parent_id="p:a"), [self.first])
+        for q in ("プロデューサー", "真乃", "p:a", "はじま"):
+            with self.subTest(q=q):
+                self.assertEqual(self.ids(q=q), [self.first])
+        for q in ("%", "_", "該当なし"):  # ワイルドカードとしては扱わない
+            with self.subTest(q=q):
+                self.assertEqual(self.ids(q=q), [])
+        page = self.store.search_frames(limit=1, offset=1)
+        self.assertEqual((page["total"], [f["id"] for f in page["items"]]), (2, [self.first]))
+
+    def test_update_frame_refreshes_search_index(self):
+        new_text = "海まで走りませんか"
+        self.assertTrue(self.store.update_frame(self.first, text=new_text, speaker="風野灯織"))
+        self.assertEqual(self.store.fts_candidates(new_text), [self.first])
+        self.assertEqual(self.store.fts_candidates(LINE), [self.pending])
+        frame = self.store.get_frame(self.first)
+        self.assertEqual((frame["speaker"], frame["ep"], frame["ep_title"]),
+                         ("風野灯織", "ep01", "はじまり"))
+        self.assertEqual(frame["text_norm"], new_text)
+        self.assertIn("海まで", frame["grams_text"])
+        self.assertTrue(self.store.update_frame(self.first))
+        self.assertFalse(self.store.update_frame(999, text="a"))
+        self.assertFalse(self.store.update_frame(999))
+        with self.assertRaises(ValueError):
+            self.store.update_frame(self.first, parent_id="")
+
+    def test_delete_frame(self):
+        self.assertTrue(self.store.delete_frame(self.first))
+        self.assertFalse(self.store.delete_frame(self.first))
+        self.assertEqual(self.store.fts_candidates(LINE), [self.pending])
+        self.assertEqual(self.ids(), [self.second])
+
+
+class ServerCase(unittest.TestCase):
+    """クラスごとに空の DB でサーバーを立てる。"""
+
     @classmethod
     def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
@@ -502,6 +555,8 @@ class ServerApiTest(unittest.TestCase):
         self.assertEqual((code, content_type), (status, "application/json"), data)
         return json.loads(data)
 
+
+class ServerApiTest(ServerCase):
     def test_ui_stats_and_catalog(self):
         code, content_type, data = self.request("/")
         self.assertEqual((code, content_type), (200, "text/html"))
@@ -559,6 +614,52 @@ class ServerApiTest(unittest.TestCase):
 
     def test_foreign_host_is_rejected(self):
         self.json("/api/stats", status=403, headers={"Host": "example.com"})
+
+
+class FramesApiTest(ServerCase):
+    def add(self, **fields):
+        body = {"parent_id": self.parent_id, "ep": "ep01", "text": LINE, **fields}
+        return self.json("/api/ingest", body)["frame_id"]
+
+    def test_list_update_delete(self):
+        frame_id = self.add(speaker=SPEAKER, ep_title="旧タイトル")
+        found = self.json(f"/api/frames?parent_id={quote(self.parent_id)}&q={quote('真乃')}&limit=5")
+        self.assertEqual(found["total"], 1)
+        item = found["items"][0]
+        self.assertEqual((item["id"], item["ep_title"]), (frame_id, "旧タイトル"))
+        self.assertTrue(item["card"]["name"])
+        self.assertIn("ep_label", item)
+
+        new_text = "海まで走りませんか"
+        # 検索キャッシュを作ってから更新し、作り直されることを確かめる
+        self.json("/api/search", {"text": LINE})
+        updated = self.json("/api/frames/update", {"frame_id": frame_id, "text": new_text, "ep": "ep99"})
+        self.assertTrue(updated["updated"])
+        frame = updated["frame"]
+        self.assertEqual((frame["text"], frame["ep"], frame["speaker"]), (new_text, "ep99", SPEAKER))
+        self.assertEqual(frame["ep_title"], "")  # 前の話のタイトルは残さない
+        self.assertEqual(updated["stats"]["frames"], 1)
+        self.assertEqual(self.json("/api/search", {"text": new_text})["hits"][0]["text"], new_text)
+
+        deleted = self.json("/api/frames/delete", {"frame_id": frame_id})
+        self.assertEqual((deleted["deleted"], deleted["stats"]["frames"]), (True, 0))
+        self.assertEqual(self.json("/api/frames")["total"], 0)
+        self.assertEqual(self.json("/api/search", {"text": new_text})["hits"], [])
+
+    def test_errors(self):
+        for body in ({}, {"frame_id": "1"}, {"frame_id": True}, {"frame_id": 1},
+                     {"frame_id": 1, "text": 5}, {"frame_id": 1, "parent_id": "p:なし"},
+                     {"frame_id": 1, "parent_id": ""}):
+            with self.subTest(update=body):
+                self.assertIn("error", self.json("/api/frames/update", body, status=400))
+        self.json("/api/frames/delete", {"frame_id": 0}, status=400)
+        self.json("/api/frames?limit=x", status=400)
+        self.json("/api/frames?offset=x", status=400)
+        self.json("/api/frames/update", {"frame_id": 999999, "text": "a"}, status=404)
+        self.json("/api/frames/delete", {"frame_id": 999999}, status=404)
+        for path in ("/api/frames/update", "/api/frames/delete"):
+            self.json(path, {"frame_id": 1}, status=415, content_type="text/plain")
+        self.json("/api/frames", status=403, headers={"Host": "example.com"})
 
 
 if __name__ == "__main__":

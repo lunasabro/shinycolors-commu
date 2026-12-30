@@ -2,7 +2,7 @@
 
 使い方:
   python -m matcher.watch [--window シャイニーカラーズ] [--fullscreen] [--parent-id ID] [--ep ep01]
-                          [--interval 0.4] [--ocr auto|rapidocr|tesseract|null]
+                          [--interval 0.4] [--ocr auto|winocr|rapidocr|tesseract|null]
                           [--no-check-commu] [--db work/matcher.db]
 
 親 ID を指定しないと、コミュごとに未分類（_pending:<日時>）として保存する。
@@ -26,7 +26,6 @@ import numpy as np
 from PIL import Image, ImageGrab
 
 from .features import FeatureExtractor, VisualFeatureExtractor
-from .ingest import _last_seq
 from .layout import REGIONS, crop_region, find_game_rect, make_thumbnail_webp
 from .ocr import NullOcrBackend, OcrBackend, extract_text_and_speaker, get_ocr_backend
 from .search import CatalogLookup
@@ -205,6 +204,7 @@ class CommuWatcher:
         away_frames: int = 8,
         min_dark_pixels: int = 30,
         use_ocr: bool = True,
+        scene_still_threshold: float = 3.0,
     ):
         self.store = store
         self.extractor = extractor or VisualFeatureExtractor()
@@ -217,6 +217,7 @@ class CommuWatcher:
         self.still_threshold = still_threshold
         self.text_change_threshold = text_change_threshold
         self.scene_change_threshold = scene_change_threshold
+        self.scene_still_threshold = scene_still_threshold
         self.away_frames = away_frames
         self.min_dark_pixels = min_dark_pixels
 
@@ -245,7 +246,8 @@ class CommuWatcher:
     def _reset(self) -> None:
         self.session_id = self.parent_id = self.ep = self.ep_title = ""
         self.commu_frames = self.away_count = 0
-        self._prev_text = self._saved_text = self._saved_scene = self._title_bits = None
+        self._prev_text = self._prev_scene = None
+        self._saved_text = self._saved_scene = self._title_bits = None
 
     def _start_session(self) -> None:
         now = datetime.datetime.now()
@@ -267,7 +269,7 @@ class CommuWatcher:
 
     def mark_away(self) -> dict:
         """コミュ画面でない（ウィンドウがない場合を含む）フレームを 1 つ数える。"""
-        self._prev_text = None  # 静止の判定は、続けて撮れた 2 枚で行う
+        self._prev_text = self._prev_scene = None  # 静止の判定は、続けて撮れた 2 枚で行う
         self.away_count += 1
         if self.session_id and self.away_count >= self.away_frames:
             self._reset()
@@ -315,7 +317,11 @@ class CommuWatcher:
         text_bits, dark = text_fingerprint(img, game_rect)
         scene = scene_fingerprint(img, game_rect)
         previous, self._prev_text = self._prev_text, text_bits
-        if previous is None or _bit_diff(text_bits, previous) > self.still_threshold:
+        previous_scene, self._prev_scene = self._prev_scene, scene
+        # 台詞枠に加えて、背景や立ち絵のフェード・移動も終わるまで待つ
+        if (previous is None
+                or _bit_diff(text_bits, previous) > self.still_threshold
+                or float(np.abs(scene - previous_scene).mean()) > self.scene_still_threshold):
             return self._result("moving", True)
 
         first = self._saved_text is None
@@ -342,7 +348,7 @@ class CommuWatcher:
             self.parent_id,
             ep=self.ep,
             ep_title=self.ep_title,
-            seq=_last_seq(self.store, self.parent_id, self.ep) + 1,
+            seq=None,  # ストアが採番する
             speaker=speaker,
             text=text,
             bg_vec=features["bg"],
@@ -487,7 +493,8 @@ def main(argv=None) -> int:
     ap.add_argument("--parent-id", default="", help="保存先の親 ID（省略すると未分類）")
     ap.add_argument("--ep", default="", help="例: ep01（--parent-id と一緒に使う）")
     ap.add_argument("--interval", type=float, default=0.4, help="撮る間隔（秒）")
-    ap.add_argument("--ocr", choices=("auto", "rapidocr", "tesseract", "null"), default="auto")
+    ap.add_argument("--ocr", choices=("auto", "winocr", "windows", "rapidocr", "tesseract", "null"),
+                    default="auto")
     ap.add_argument("--no-check-commu", dest="check_commu", action="store_false",
                     help="コミュ画面の判定をしない")
     ap.add_argument("--db", default=str(DEFAULT_DB))

@@ -90,6 +90,10 @@
   @media (max-width: 560px) { .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   .thumbs img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
   .picker .suggest { max-height: 240px; }
+  #view-browse > * + * { margin-top: 12px; }
+  .frame { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; margin-top: 10px; }
+  @media (max-width: 560px) { .frame { grid-template-columns: minmax(0, 1fr); } }
+  .frame img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
 </style>
 </head>
 <body>
@@ -105,6 +109,7 @@
     <button type="button" role="tab" id="tab-search" aria-selected="true">検索</button>
     <button type="button" role="tab" id="tab-ingest" aria-selected="false">フレーム登録</button>
     <button type="button" role="tab" id="tab-watch" aria-selected="false">自動収集<span class="count" id="pending-badge" hidden></span></button>
+    <button type="button" role="tab" id="tab-browse" aria-selected="false">登録済み一覧</button>
   </nav>
 
   <section id="view-search" class="columns">
@@ -202,6 +207,21 @@
       <div id="p-list"></div>
     </div>
   </section>
+
+  <section id="view-browse" hidden>
+    <form class="panel" id="browse-form">
+      <label class="field"><span>キーワード（台詞・話者・話タイトル・ID）</span>
+        <input type="search" id="b-query" autocomplete="off"></label>
+      <div class="field"><span>カード / シナリオで絞り込み（任意）</span><div id="b-card"></div></div>
+      <div class="row"><button class="primary" id="b-submit">絞り込む</button></div>
+    </form>
+    <p class="message" id="b-message" role="status"></p>
+    <div id="b-list"></div>
+    <div class="row">
+      <button type="button" id="b-prev" disabled>前へ</button>
+      <button type="button" id="b-next" disabled>次へ</button>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -275,7 +295,7 @@ let activeTab = "search";
 
 function showTab(name) {
   activeTab = name;
-  for (const tab of ["search", "ingest", "watch"]) {
+  for (const tab of ["search", "ingest", "watch", "browse"]) {
     $("view-" + tab).hidden = tab !== name;
     $("tab-" + tab).setAttribute("aria-selected", String(tab === name));
   }
@@ -287,6 +307,11 @@ $("tab-watch").onclick = () => {
   refreshWatch();
   loadPending();
   loadStats();
+};
+
+$("tab-browse").onclick = () => {
+  showTab("browse");
+  loadFrames();
 };
 
 // ---- 画像入力
@@ -413,7 +438,37 @@ $("s-preview").onload = drawOverlay;
 
 // ---- 検索
 
-function hitCard(hit, rank) {
+// 検索に使った画像と手がかりを、選んだ話の正解として追加登録する
+function learnButton(hit, learn) {
+  const box = el("div", "row"), message = el("p", "message");
+  const button = el("button", "learn", "この話の正解として登録");
+  button.type = "button";
+  message.setAttribute("role", "status");
+  button.onclick = async () => {
+    // 正解は 1 つなので、送信中と登録後は他の候補も押せなくする
+    const all = $("s-results").querySelectorAll("button.learn");
+    all.forEach((other) => { other.disabled = true; });
+    message.textContent = "登録中…";
+    message.className = "message";
+    try {
+      const result = await api("/api/ingest", {
+        ...learn, parent_id: hit.parent_id, ep: hit.ep, ep_title: hit.ep_title,
+      });
+      showStats(result.stats);
+      button.textContent = "登録しました";
+      message.textContent = `frame ${result.frame_id}`;
+      message.className = "message ok";
+    } catch (e) {
+      all.forEach((other) => { other.disabled = false; });
+      message.textContent = e.message;
+      message.className = "message error";
+    }
+  };
+  box.append(button, message);
+  return box;
+}
+
+function hitCard(hit, rank, learn) {
   const card = el("article", "panel hit");
   const body = el("div");
   const head = el("div", "hit-head");
@@ -435,6 +490,8 @@ function hitCard(hit, rank) {
       el("span", "value", value === null ? "–" : `${Math.round(value * 100)}%`));
     body.append(bar);
   }
+  // カタログにない候補（未分類セッション）は登録先にできない
+  if (learn && hit.card.name) body.append(learnButton(hit, learn));
   const side = el("div");
   const thumb = el("img");
   thumb.alt = "登録フレーム";
@@ -471,7 +528,11 @@ $("search-form").onsubmit = async (event) => {
     }
     if (!result.total_frames) lines.push("「フレーム登録」タブから登録すると検索できます");
     setMessage("s-message", lines.join("\n"));
-    $("s-results").replaceChildren(...result.hits.map((hit, i) => hitCard(hit, i + 1)));
+    // 後で入力欄や画像を変えても、この検索の内容で登録する
+    const learn = body.image_base64 ? {
+      image_base64: body.image_base64, speaker: query.speaker, text: query.text, use_ocr: body.use_ocr,
+    } : null;
+    $("s-results").replaceChildren(...result.hits.map((hit, i) => hitCard(hit, i + 1, learn)));
   } catch (e) {
     setMessage("s-message", e.message, "error");
   } finally {
@@ -578,7 +639,7 @@ $("ingest-form").onsubmit = async (event) => {
 
 // ---- カード選択（プリセットと一括確定で共通）
 
-function cardPicker(onChange = () => {}) {
+function cardPicker(onChange = () => {}, withEpisode = true) {
   const root = el("div", "picker");
   const query = el("input"), list = el("ul", "suggest"), chosen = el("div", "row");
   const name = el("div", "grow"), reset = el("button", "", "選び直す");
@@ -592,7 +653,8 @@ function cardPicker(onChange = () => {}) {
   manual.placeholder = "話番号（例: ep01。空でも可）";
   manualTitle.placeholder = "話タイトル（任意）";
   reset.type = "button";
-  chosen.append(name, reset, epSelect, manual, manualTitle);
+  chosen.append(name, reset);
+  if (withEpisode) chosen.append(epSelect, manual, manualTitle);
   root.append(query, list, chosen);
 
   let item = null, timer = 0, seq = 0;
@@ -870,6 +932,149 @@ async function loadPending() {
     if (seq === pendingSeq) setMessage("p-message", e.message, "error");
   }
 }
+
+// ---- 登録済み一覧
+
+const PAGE = 50;
+let browseOffset = 0;
+let browseSeq = 0;
+// 「絞り込む」を押した時点の条件（ページ送りで入力中の値が混ざらないように）
+let browseFilter = { q: "", parent_id: "" };
+const browseCard = cardPicker(() => {}, false);
+$("b-card").append(browseCard.element);
+
+function frameRow(frame) {
+  const row = el("article", "panel frame");
+  const side = el("div"), body = el("div");
+  if (frame.has_visual) {
+    const thumb = el("img");
+    thumb.alt = "登録フレーム";
+    thumb.loading = "lazy";
+    thumb.onerror = () => thumb.replaceWith(el("p", "hint", "サムネイルなし"));
+    thumb.src = `/api/thumb/${encodeURIComponent(frame.id)}`;
+    side.append(thumb);
+  } else {
+    side.append(el("p", "hint", "画像なし"));
+  }
+
+  const view = el("div");
+  const cardName = `${frame.card.rarity} ${frame.card.name}`.trim() || frame.parent_id;
+  view.append(el("div", "title", cardName),
+    el("div", "", [frame.ep, frame.ep_label, frame.ep_title].filter(Boolean).join(" ｜ ") || "話不明"),
+    el("div", "line", `${frame.speaker || "（話者なし）"}\n${frame.text || "（台詞なし）"}`),
+    el("div", "id", `frame ${frame.id} ｜ ${frame.parent_id}`));
+
+  const buttons = el("div", "row"), message = el("p", "message error");
+  const edit = el("button", "", "編集"), remove = el("button", "danger", "削除");
+  edit.type = remove.type = "button";
+  buttons.append(edit, remove);
+
+  const form = el("form");
+  form.hidden = true;
+  const inputs = {};
+  for (const [key, label, tag, limit] of [["ep", "話番号", "input", 50], ["ep_title", "話タイトル", "input", 200],
+    ["speaker", "話者", "input", 100], ["text", "台詞", "textarea", 5000]]) {
+    const field = el("label", "field"), input = el(tag);
+    if (tag === "input") input.type = "text";
+    input.maxLength = limit;
+    input.defaultValue = frame[key];
+    field.append(el("span", "", label), input);
+    form.append(field);
+    inputs[key] = input;
+  }
+  const actions = el("div", "row");
+  const save = el("button", "primary", "保存"), cancel = el("button", "", "キャンセル");
+  cancel.type = "button";
+  actions.append(save, cancel);
+  form.append(actions);
+
+  const toggle = (editing) => {
+    form.hidden = !editing;
+    view.hidden = buttons.hidden = editing;
+    message.textContent = "";
+  };
+  edit.onclick = () => toggle(true);
+  cancel.onclick = () => {
+    form.reset();
+    toggle(false);
+  };
+  form.onsubmit = async (event) => {
+    event.preventDefault();
+    // 変えた項目だけを送る（話だけ変えると、サーバーがタイトルをカタログから補う）
+    const changes = {};
+    for (const [key, input] of Object.entries(inputs)) {
+      if (input.value === input.defaultValue) continue;
+      changes[key] = key === "ep" ? normalizeEp(input.value) : input.value;
+    }
+    if (!Object.keys(changes).length) return toggle(false);
+    save.disabled = true;
+    message.textContent = "";
+    try {
+      const result = await api("/api/frames/update", { frame_id: frame.id, ...changes });
+      showStats(result.stats);
+      row.replaceWith(frameRow(result.frame));
+      setMessage("b-message", `frame ${frame.id} を更新しました`, "ok");
+    } catch (e) {
+      message.textContent = e.message;
+      save.disabled = false;
+    }
+  };
+  remove.onclick = async () => {
+    if (!confirm(`frame ${frame.id}（${cardName}）を削除します。元に戻せません。`)) return;
+    remove.disabled = true;
+    message.textContent = "";
+    try {
+      const result = await api("/api/frames/delete", { frame_id: frame.id });
+      showStats(result.stats);
+      await loadFrames(`frame ${frame.id} を削除しました`);
+    } catch (e) {
+      message.textContent = e.message;
+      remove.disabled = false;
+    }
+  };
+
+  body.append(view, buttons, form, message);
+  row.append(side, body);
+  return row;
+}
+
+async function loadFrames(done = "") {
+  const seq = ++browseSeq;
+  const params = new URLSearchParams({ ...browseFilter, limit: PAGE, offset: browseOffset });
+  $("b-prev").disabled = $("b-next").disabled = true;
+  try {
+    const data = await api(`/api/frames?${params}`);
+    if (seq !== browseSeq) return;  // 古い応答は捨てる
+    if (!data.items.length && browseOffset > 0) {  // 最後のページが空になったら前へ
+      browseOffset = Math.max(0, browseOffset - PAGE);
+      return loadFrames(done);
+    }
+    const range = data.total
+      ? `${data.total} 件中 ${browseOffset + 1}〜${browseOffset + data.items.length} 件`
+      : "該当するフレームはありません";
+    setMessage("b-message", done ? `${done}\n${range}` : range, done ? "ok" : "");
+    $("b-list").replaceChildren(...data.items.map(frameRow));
+    $("b-prev").disabled = browseOffset === 0;
+    $("b-next").disabled = browseOffset + data.items.length >= data.total;
+  } catch (e) {
+    if (seq === browseSeq) setMessage("b-message", e.message, "error");
+  }
+}
+
+$("browse-form").onsubmit = (event) => {
+  event.preventDefault();
+  browseFilter = { q: $("b-query").value, parent_id: browseCard.value()?.parent_id || "" };
+  browseOffset = 0;
+  loadFrames();
+};
+$("b-prev").onclick = () => {
+  browseOffset = Math.max(0, browseOffset - PAGE);
+  loadFrames();
+};
+$("b-next").onclick = () => {
+  browseOffset += PAGE;
+  loadFrames();
+};
 
 loadStats();
 suggest();

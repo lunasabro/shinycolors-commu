@@ -178,12 +178,27 @@ class CommuWatcherFlowTest(unittest.TestCase):
             with self.subTest(changed=label):
                 before = self.store.stats()["frames"]
                 results = self.feed(w, changed, changed, changed)
-                self.assertEqual(sum(r["saved"] for r in results), 1)
+                # 切り替わった直後は待ち、次の静止フレームで保存する
+                self.assertEqual([r["reason"] for r in results], ["moving", "saved", "unchanged"])
                 self.assertEqual(self.store.stats()["frames"], before + 1)
                 saved_id = next(r["frame_id"] for r in results if r["saved"])
                 saved = self.store.get_frame(saved_id)["scene_vec"]
                 expected = features.extract_all(changed)["scene"]
                 self.assertAlmostEqual(float(saved @ expected), 1.0, places=5)
+
+    def test_background_fade_is_saved_once_after_it_finishes(self):
+        w = self.watcher()
+        self.feed(w, commu_frame(), commu_frame())
+        start, end = commu_frame(), commu_frame(bg="night")
+        fading = self.feed(w, *(Image.blend(start, end, i / 8) for i in range(1, 9)))
+        self.assertEqual([r["reason"] for r in fading], ["moving"] * 8)
+        self.assertEqual(self.store.stats()["frames"], 1)
+
+        still = self.feed(w, end, end, end)
+        self.assertEqual([r["reason"] for r in still], ["saved", "unchanged", "unchanged"])
+        self.assertEqual(self.store.stats()["frames"], 2)
+        saved = self.store.get_frame(still[0]["frame_id"])["scene_vec"]
+        self.assertAlmostEqual(float(saved @ features.extract_all(end)["scene"]), 1.0, places=5)
 
     def test_session_is_split_after_away_frames(self):
         w = self.watcher(away_frames=3)
@@ -399,6 +414,9 @@ class WatcherControllerAndServerApiTest(unittest.TestCase):
         keep, drop = PENDING_PREFIX + "keep", PENDING_PREFIX + "drop"
         with MatcherStore(self.db) as store:
             frame_id = store.add_frame(keep, seq=1, speaker=SPEAKER, text=LINE)
+            auto = store.add_frame(keep, seq=None)  # 採番は最大値の次
+            self.assertEqual(store.get_frame(auto)["seq"], 2)
+            store.delete_frame(auto)
             store.add_frame(drop, seq=1, text="捨てる台詞です")
         self.serve()
 
