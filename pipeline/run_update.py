@@ -36,7 +36,10 @@ BUILD_WARNINGS = (("event_no_image", "画像のないイベント"),
 
 
 def _stage(root, stage):
-    """検証と更新に必要なファイルだけを stage に写す。"""
+    """検証と更新に必要なファイルだけを stage に写す。
+
+    data は丸ごと写すので、excluded_cards.yaml や episodes_state.yaml も含まれる。
+    """
     for name in ("data", "sprites", "assets/logos"):
         if (root / name).is_dir():
             shutil.copytree(root / name, stage / name)
@@ -201,6 +204,8 @@ def render_markdown(result):
         lines += ["## 除外カード", ""]
         lines += _section("一覧から削除（コミュなし）", sync["removed_no_commu"], 3)
         lines += _section("追加しなかった（コミュなし）", sync["excluded_no_commu"], 3)
+        if sync.get("skipped_excluded"):
+            lines += [f"除外リスト（コミュなし）によりスキップ: {len(sync['skipped_excluded'])}件", ""]
         lines += _section("区分変更", sync["coll_changed"])
         lines += _section("新規イベント候補", sync["new_events"])
         lines += _section("未反映ピックアップ", sync["unlisted_pickups"])
@@ -224,7 +229,7 @@ def render_markdown(result):
         lines += ["## エピソード増分取得", "",
                   f"取得 {len(episodes['saved'])}件 / 追加 {episodes['episodes_added']}話 / "
                   f"各話なし {len(episodes['empty'])}件 / 失敗 {len(episodes['failed'])}件 / "
-                  f"上限超えで未着手 {episodes['remaining']}件", "",
+                  f"上限超えで未着手 {episodes['remaining']}件 / 再試行待ち {episodes.get('deferred', 0)}件", "",
                   f"429 による中断: {'あり' if episodes['aborted'] else 'なし'}", ""]
         if result["dry_run"]:
             lines += ["dry-run のため data/episodes.yaml には保存していません。", ""]

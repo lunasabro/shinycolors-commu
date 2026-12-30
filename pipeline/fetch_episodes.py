@@ -6,10 +6,12 @@
   python -m pipeline.fetch_episodes --ids "p:櫻木真乃:2018-04-24:ほわっとスマイル" --refresh --dry-run
 
 親 ID（cards.yaml / scenarios.yaml の id）ごとに {source, episodes: [{ep, label, title}]} を持つ。
-取得に失敗したページと、各話が 0 件のページは保存せず、次回また取得する。
+取得に失敗したページと、各話が 0 件のページは episodes.yaml に保存しない。
+404 と各話 0 件は data/episodes_state.yaml に記録し、--retry-after-days の間は対象から外す。
 parse_* はネットワークに触れない純粋関数。
 """
 import argparse
+import datetime
 import re
 import sys
 import time
@@ -19,9 +21,12 @@ from urllib.parse import quote, urljoin, urlsplit
 from .fetch_sources import (MAX_RETRY_AFTER, WIKI_BASE, HttpError, http_get, parse_wiki_list_html,
                             retry_wait)
 from .html_dom import parse_html
-from .models import DATA_DIR, dump_yaml, kind_code, load_master, load_yaml, norm, split_tags
+from .models import DATA_DIR, dump_yaml, kind_code, load_master, load_yaml, norm, split_tags, to_date
 
 EPISODES_FILE = "episodes.yaml"
+STATE_FILE = "episodes_state.yaml"
+STATE_STATUSES = ("empty", "not_found")
+RETRY_AFTER_DAYS = 30
 MAX_CONSECUTIVE_429 = 3
 EVENT_INDEX_URL = WIKI_BASE + quote("イベント情報")
 CARD_LIST_PAGES = {"p": ("P", "プロデュースアイドル一覧"), "s": ("S", "サポートアイドル一覧")}
@@ -315,8 +320,8 @@ def _card_key(kind, idol, name):
 
 
 def _url_index(fetcher, targets):
-    """対象の種別に必要な一覧ページだけを読み、(カードのURL, イベントのURL) を返す。"""
-    cards, events = {}, {}
+    """対象の種別に必要な一覧ページだけを読み、(カードのURL, イベントのURL, 読めなかった種別) を返す。"""
+    cards, events, unread = {}, {}, set()
     kinds = {t["kind"] for t in targets}
     for code, (list_kind, page) in CARD_LIST_PAGES.items():
         if code not in kinds:
@@ -325,6 +330,7 @@ def _url_index(fetcher, targets):
             _, rows = parse_wiki_list_html(fetcher.get(WIKI_BASE + quote(page)), list_kind)
         except HttpError as e:
             print(f"警告: 一覧を読めないので、URL は名前から組み立てます: {e}", file=sys.stderr)
+            unread.add(code)
             continue
         for c in rows:
             if c["wiki_url"]:
@@ -334,7 +340,8 @@ def _url_index(fetcher, targets):
             events = parse_event_index_links(fetcher.get(EVENT_INDEX_URL))
         except HttpError as e:
             print(f"警告: イベント情報を読めないので、URL は名前から組み立てます: {e}", file=sys.stderr)
-    return cards, events
+            unread.add("ev")
+    return cards, events, unread
 
 
 def resolve_url(target, card_urls, event_urls):
@@ -345,16 +352,23 @@ def resolve_url(target, card_urls, event_urls):
 
 
 def fetch_episodes(data_dir=DATA_DIR, *, kind="all", ids=None, limit=20, delay=4.0, refresh=False,
-                   checkpoint_every=5, dry_run=False, master=None):
+                   checkpoint_every=5, dry_run=False, master=None, retry_after_days=RETRY_AFTER_DAYS,
+                   today=None):
     """対象ページを取得して episodes.yaml に追記する。戻り値は件数などのサマリ。
 
     limit は取得を試みるページ数（0 で無制限。一覧ページは数えない）。
+    episodes_state.yaml の checked から retry_after_days 日以内の ID は、refresh でなければ取得しない。
+    404 と各話 0 件は同ファイルに記録し、取得できた ID は消す。一覧ページを読めなかった種別の 404 は、
+    URL の組み立て違いかもしれないので記録しない。
     """
+    today = to_date(today) or datetime.date.today()
     path = Path(data_dir) / EPISODES_FILE
     store = load_yaml(path, {})
+    state_path = Path(data_dir) / STATE_FILE
+    state = load_yaml(state_path, {})
     targets = load_targets(data_dir, kind, master)
     summary = {"saved": [], "empty": [], "failed": [], "unknown_ids": [], "registered": 0, "episodes_added": 0,
-               "remaining": 0, "aborted": False, "interrupted": False}
+               "deferred": 0, "remaining": 0, "aborted": False, "interrupted": False}
     if ids:
         by_id = {t["id"]: t for t in targets}
         summary["unknown_ids"] = [i for i in ids if i not in by_id]
@@ -362,21 +376,34 @@ def fetch_episodes(data_dir=DATA_DIR, *, kind="all", ids=None, limit=20, delay=4
     if not refresh:
         pending = [t for t in targets if t["id"] not in store]
         summary["registered"] = len(targets) - len(pending)
-        targets = pending
+        targets = [t for t in pending if t["id"] not in state
+                   or (today - to_date(state[t["id"]]["checked"])).days > retry_after_days]
+        summary["deferred"] = len(pending) - len(targets)
     if limit:
         summary["remaining"] = max(len(targets) - limit, 0)
         targets = targets[:limit]
     if not targets:
         return summary
 
+    saved_state = dict(state)
+
     def save():
-        if not dry_run:
+        nonlocal saved_state
+        if dry_run:
+            return
+        if unsaved:
             dump_yaml({k: store[k] for k in sorted(store)}, path)
+        if state != saved_state:
+            dump_yaml({k: state[k] for k in sorted(state)}, state_path)
+            saved_state = dict(state)
+
+    def record(item_id, status):
+        state[item_id] = {"status": status, "checked": today.isoformat()}
 
     unsaved = 0
     fetcher = Fetcher(delay)
     try:
-        card_urls, event_urls = _url_index(fetcher, targets)
+        card_urls, event_urls, unread = _url_index(fetcher, targets)
         for n, target in enumerate(targets, 1):
             url = resolve_url(target, card_urls, event_urls)
             try:
@@ -384,11 +411,15 @@ def fetch_episodes(data_dir=DATA_DIR, *, kind="all", ids=None, limit=20, delay=4
             except HttpError as e:
                 summary["failed"].append(target["id"])
                 print(f"警告: {target['id']}: {e}", file=sys.stderr)
+                if e.status == 404 and target["kind"] not in unread:
+                    record(target["id"], "not_found")
                 continue
             if not episodes:
                 summary["empty"].append(target["id"])
                 print(f"警告: {target['id']}: 各話が見つかりません: {url}", file=sys.stderr)
+                record(target["id"], "empty")
                 continue
+            state.pop(target["id"], None)
             store[target["id"]] = {"source": url, "episodes": episodes}
             summary["saved"].append(target["id"])
             summary["episodes_added"] += len(episodes)
@@ -404,8 +435,7 @@ def fetch_episodes(data_dir=DATA_DIR, *, kind="all", ids=None, limit=20, delay=4
         summary["interrupted"] = True
         print("中断: 取得済みの分を保存します。", file=sys.stderr)
     finally:
-        if unsaved:
-            save()
+        save()
     return summary
 
 
@@ -429,17 +459,21 @@ def main(argv=None, data_dir=DATA_DIR):
     ap.add_argument("--checkpoint-every", type=_non_negative(int), default=5,
                     help="この件数ごとに保存する（0 なら最後だけ）")
     ap.add_argument("--dry-run", action="store_true", help="ファイルに書き込まない")
+    ap.add_argument("--retry-after-days", type=_non_negative(int), default=RETRY_AFTER_DAYS,
+                    help="404・各話なしだった ID を再取得しない日数（既定: 30）")
     a = ap.parse_args(argv)
-    ids = [i.strip() for i in a.ids.split(",") if i.strip()] if a.ids is not None else None
+    ids =[i.strip() for i in a.ids.split(",") if i.strip()] if a.ids is not None else None
     if ids is not None and not ids:
         ap.error("--ids が空です")
 
     s = fetch_episodes(data_dir, kind=a.kind, ids=ids, limit=a.limit, delay=a.delay, refresh=a.refresh,
-                       checkpoint_every=a.checkpoint_every, dry_run=a.dry_run)
+                       checkpoint_every=a.checkpoint_every, dry_run=a.dry_run,
+                       retry_after_days=a.retry_after_days)
     for i in s["unknown_ids"]:
         print(f"警告: 対象にない ID です: {i}", file=sys.stderr)
     print(f"{'（dry-run）' if a.dry_run else ''}取得 {len(s['saved'])}件 / 各話なし {len(s['empty'])}件 / "
-          f"失敗 {len(s['failed'])}件 / 取得済みで対象外 {s['registered']}件 / 上限超えで未着手 {s['remaining']}件")
+          f"失敗 {len(s['failed'])}件 / 取得済みで対象外 {s['registered']}件 / 上限超えで未着手 {s['remaining']}件 / "
+          f"再試行待ち {s['deferred']}件")
     if s["interrupted"]:
         return 130
     return 1 if s["aborted"] else 0

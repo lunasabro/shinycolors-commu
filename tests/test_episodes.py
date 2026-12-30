@@ -130,6 +130,46 @@ class FetchTest(unittest.TestCase):
         self.run_fetch({"b": S_HTML}, dry_run=True)
         self.assertFalse((self.dir / "episodes.yaml").exists())
 
+    def state(self):
+        return load_yaml(self.dir / "episodes_state.yaml", {})
+
+    def save_state(self, checked):
+        dump_yaml({"s:x:a": {"status": "not_found", "checked": checked}}, self.dir / "episodes_state.yaml")
+
+    def test_empty_and_404_are_recorded(self):
+        self.run_fetch({"b": S_HTML, "a": HttpError("u", 404, "x"), "c": "<p></p>"}, today="2026-12-01")
+        self.assertEqual(self.state(), {"s:x:a": {"status": "not_found", "checked": "2026-12-01"},
+                                        "s:x:c": {"status": "empty", "checked": "2026-12-01"}})
+
+    def test_other_errors_are_not_recorded(self):
+        self.run_fetch({"a": HttpError("u", 500, "x")}, ids=["s:x:a"], today="2026-12-01")
+        self.assertEqual(self.state(), {})
+
+    def test_recent_state_is_skipped_for_30_days(self):
+        self.save_state("2026-12-01")
+        result = self.run_fetch({"a": S_HTML, "b": S_HTML, "c": S_HTML}, today="2026-12-31")
+        self.assertEqual(result["saved"], ["s:x:b", "s:x:c"])
+        self.assertEqual(result["deferred"], 1)
+        self.assertIn("s:x:a", self.state())
+
+    def test_expired_state_is_retried_and_removed_on_success(self):
+        self.save_state("2026-12-01")
+        result = self.run_fetch({"a": S_HTML}, ids=["s:x:a"], today="2027-01-01")
+        self.assertEqual((result["saved"], result["deferred"]), (["s:x:a"], 0))
+        self.assertEqual(self.state(), {})
+
+    def test_refresh_ignores_state_and_removes_on_success(self):
+        self.save_state("2026-12-01")
+        result = self.run_fetch({"a": S_HTML}, ids=["s:x:a"], refresh=True, today="2026-12-02")
+        self.assertEqual(result["saved"], ["s:x:a"])
+        self.assertEqual(self.state(), {})
+
+    def test_dry_run_keeps_state(self):
+        self.save_state("2026-12-01")
+        before = (self.dir / "episodes_state.yaml").read_bytes()
+        self.run_fetch({"a": S_HTML}, ids=["s:x:a"], today="2027-01-01", dry_run=True)
+        self.assertEqual((self.dir / "episodes_state.yaml").read_bytes(), before)
+
 
 if __name__ == "__main__":
     unittest.main()

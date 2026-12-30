@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from PIL import Image  # noqa: E402
 
+from pipeline import audit_sprites as audit_mod  # noqa: E402
 from pipeline import build_sprites as sprites_mod  # noqa: E402
 from pipeline import models  # noqa: E402
 from pipeline.build_site_data import COLS, build_site_data  # noqa: E402
@@ -361,6 +362,22 @@ class SyncCatalogTest(TempDirTestCase):
         dates = [c["date"] for c in models.load_yaml(self.root / "data" / "cards.yaml")]
         self.assertEqual(dates, sorted(dates, reverse=True))
 
+    def test_same_day_similar_name_is_not_added(self):
+        wiki = [wiki_card("はじまりの空へ"), wiki_card("はじまりの空へ", date="2026-12-10")]
+        _, _, report = self.run_sync([card("はじまりの空")], wiki)
+        self.assertEqual([c["date"] for c in models.load_yaml(self.root / "data" / "cards.yaml")],
+                         ["2026-12-10", "2026-12-01"])  # 日付が違えば追加する
+        self.assertTrue(any(s.endswith("（未追加・要確認）") for s in report["fuzzy_candidates"]))
+
+    def test_same_day_similar_name_is_not_added_in_fallback_mode(self):
+        brilliant = [dict(url="https://b.example/x", name="はじまりの空へ", idols=[MANO], colls=[], kind="S",
+                          thumb="")]
+        detail = dict(rarity="SSR", kind="S", idol=MANO, date="2026-12-01")
+        result, _, report = self.run_sync([card("はじまりの空")], [], brilliant=brilliant, no_wiki=True,
+                                          detail_fetcher=lambda url: detail)
+        self.assertEqual(len(result), 1)
+        self.assertEqual(len(report["fuzzy_candidates"]), 1)
+
     def test_window_all_adds_old_cards(self):
         self.run_sync([card("既存")], [wiki_card("古いカード", date="2020-01-01")], window_days=None)
         self.assertIn("古いカード", self.saved())
@@ -450,6 +467,42 @@ class SyncCatalogTest(TempDirTestCase):
                                           detail_fetcher=fetcher)
         self.assertEqual(len(result), 1)
         self.assertEqual(len(report["detail_failed"]), 1)
+
+    # ---- excluded_cards.yaml ----
+    def excluded(self):
+        return models.load_yaml(self.root / "data" / "excluded_cards.yaml")
+
+    def save_excluded(self, *names):
+        entries = [dict(kind=S, idol=MANO, name=n, date="2026-12-01", reason="no_commu") for n in names]
+        models.dump_yaml(entries, self.root / "data" / "excluded_cards.yaml")
+
+    def test_excluded_is_recorded_in_full_mode(self):
+        wiki = [wiki_card("コミュなし", commu=0), wiki_card("コミュあり"),
+                wiki_card("不明", commu=None), wiki_card("プロデュース", kind="P", commu=0)]
+        self.run_sync([card("既存")], wiki)
+        self.assertEqual(self.excluded(),
+                         [dict(kind=S, idol=MANO, name="コミュなし", date="2026-12-01", reason="no_commu")])
+
+    def test_excluded_is_not_written_on_dry_run(self):
+        self.run_sync([card("既存")], [wiki_card("コミュなし", commu=0)], dry_run=True)
+        self.assertFalse((self.root / "data" / "excluded_cards.yaml").exists())
+
+    def test_excluded_is_skipped_in_fallback_mode(self):
+        self.save_excluded("コミュなし")
+        brilliant = [dict(url="https://b.example/x", name="コミュなし", idols=[MANO], colls=[], kind="S", thumb="")]
+        fetcher = mock.Mock()
+        result, _, report = self.run_sync([card("既存")], [], brilliant=brilliant, no_wiki=True,
+                                          detail_fetcher=fetcher)
+        fetcher.assert_not_called()
+        self.assertEqual([c["name"] for c in result], ["既存"])
+        self.assertEqual(report["skipped_excluded"], [f"2026-12-01 サポート 【コミュなし】{MANO}"])
+        self.assertEqual([e["name"] for e in self.excluded()], ["コミュなし"])
+
+    def test_excluded_is_removed_when_commu_returns(self):
+        self.save_excluded("復活", "そのまま")
+        self.run_sync([card("既存")], [wiki_card("復活", commu=1)])
+        self.assertEqual([e["name"] for e in self.excluded()], ["そのまま"])
+        self.assertIn("復活", self.saved())
 
 
 # ---- build_sprites -------------------------------------------------------------
@@ -725,6 +778,96 @@ class ValidateTest(SiteFixture):
         data["rows"][0][data["cols"].index("img")] = ["n1", 99]
         models.dump_json(data, self.root / "data.json")
         self.assert_error("data.json", "img がスプライトの範囲外")
+
+    def save_data(self, name, obj):
+        models.dump_yaml(obj, self.root / "data" / name)
+
+    def test_valid_excluded_and_state(self):
+        self.save_data("excluded_cards.yaml", [dict(kind=S, idol=MANO, name="x", date="2026-12-01")])
+        self.save_data("episodes_state.yaml", {"a": {"status": "empty", "checked": "2026-12-01"},
+                                               "b": {"status": "not_found", "checked": "2026-12-31"}})
+        self.write_data_json()
+        self.assertEqual(validate_all(self.root), ([], []))
+
+    def test_invalid_excluded(self):
+        good = dict(kind=S, idol=MANO, name="x", date="2026-12-01")
+        self.save_data("excluded_cards.yaml", {"a": good})
+        self.assert_error("excluded_cards.yaml", "リスト")
+        self.save_data("excluded_cards.yaml", ["文字列"])
+        self.assert_error("excluded_cards.yaml", "マッピングではありません")
+        for key in good:
+            for bad in (None, "", 1):
+                with self.subTest(key=key, bad=bad):
+                    self.save_data("excluded_cards.yaml", [dict(good, **{key: bad})])
+                    self.assert_error("excluded_cards.yaml", f"{key} は空でない文字列")
+
+    def test_invalid_episodes_state(self):
+        good = {"status": "empty", "checked": "2026-12-01"}
+        for obj, fragment in (([good], "最上位はマッピング"),
+                              ({"a": "empty"}, "値はマッピング"),
+                              ({"a": dict(good, status="ok")}, "status は"),
+                              ({"a": {"checked": "2026-12-01"}}, "status は"),
+                              ({"a": {"status": "empty"}}, "checked は"),
+                              ({"a": dict(good, checked="2026-02-30")}, "checked は"),
+                              ({"a": dict(good, checked="2026/12/01")}, "checked は")):
+            with self.subTest(obj=obj):
+                self.save_data("episodes_state.yaml", obj)
+                self.assert_error("episodes_state.yaml", fragment)
+
+
+class AuditSpritesTest(SiteFixture):
+    ORPHAN = "https://card.example/orphan"
+
+    def setUp(self):
+        super().setUp()
+        self.registry["sheets"]["n2"] = 1
+        self.registry["images"][self.ORPHAN] = ["n2", 0]
+        self.save()
+        self.path = self.root / "sprites" / "registry.json"
+
+    def audit(self, **kwargs):
+        return audit_mod.audit_sprites(self.root / "data", self.path, **kwargs)
+
+    def test_detects_orphans(self):
+        before = self.path.read_bytes()
+        report = self.audit()
+        self.assertEqual((report["total"], report["used"], report["unused"]), (2, 1, 1))
+        self.assertEqual(report["unused_urls"], [self.ORPHAN])
+        self.assertEqual(report["unused_sheets"], ["n2"])
+        self.assertEqual(report["pruned"], 0)
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_image_url_and_encoding_count_as_references(self):
+        self.curation[self.cards[1]["id"]] = {"image_url": self.ORPHAN}
+        self.cards[0]["link"] = "https://card.example/夢の約束"  # registry 側は %エンコード
+        self.save()
+        self.assertEqual(self.audit()["unused_urls"], [])
+
+    def test_prune_dry_run(self):
+        before = self.path.read_bytes()
+        report = self.audit(prune=True, dry_run=True)
+        self.assertEqual((report["unused"], report["pruned"]), (1, 0))
+        self.assertEqual(self.path.read_bytes(), before)
+
+    def test_prune(self):
+        self.assertEqual(self.audit(prune=True)["pruned"], 1)
+        registry = models.load_json(self.path)
+        self.assertEqual(registry["images"], {self.CARD_URL: ["n1", 1]})
+        self.assertEqual(registry["sheets"], {"n1": 1, "n2": 1})
+
+    def test_cli_prune_options(self):
+        before = self.path.read_bytes()
+        for argv, changed in ((["--prune-registry", "--dry-run"], False), (["--prune-registry"], True)):
+            with self.subTest(argv=argv), contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), "utf-8")):
+                self.assertEqual(audit_mod.main(argv, data_dir=self.root / "data", registry_path=self.path), 0)
+                self.assertEqual(self.path.read_bytes() != before, changed)
+
+    def test_missing_source_raises(self):
+        (self.root / "data" / "cards.yaml").unlink()
+        before = self.path.read_bytes()
+        with self.assertRaises(FileNotFoundError):
+            self.audit(prune=True)
+        self.assertEqual(self.path.read_bytes(), before)
 
 
 class CheckRowDropTest(unittest.TestCase):

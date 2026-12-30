@@ -8,7 +8,8 @@
 
 やること:
   0. wiki でコミュ数が0のサポートカードを外す（名前の正規化完全一致のみ。curation に登録があれば残す）
-  1. wiki にあって cards.yaml にないカードを追加する（サポートはコミュ数1以上のみ）
+     コミュ数0のカードは data/excluded_cards.yaml に記録し、wiki が使えないときの追加対象から除く
+  1.wiki にあって cards.yaml にないカードを追加する（サポートはコミュ数1以上のみ）
   2. 区分を wiki のガシャ種別（なければ BRILLI@NT）に合わせる（curation の coll_override があれば触らない）
   3. link が空のカードに BRILLI@NT → gamedbs の順で URL を入れる
   4. 画像がまだないカードの一覧（sprite_plan）を作る
@@ -32,6 +33,7 @@ FUZZY = 0.8
 REGISTRY_PATH = ROOT / "sprites" / "registry.json"
 OLD_LIMIT = 5      # フォールバックで、期間より古いカードがこの回数続いたら打ち切る
 FAILURE_LIMIT = 5  # フォールバックで、詳細ページの取得にこの回数続けて失敗したら打ち切る
+EXCLUDED_FILE = "excluded_cards.yaml"
 
 
 def _key(name):
@@ -74,7 +76,42 @@ def _sort_cards(cards):
     cards.sort(key=lambda x: x["date"], reverse=True)
 
 
-def _add_from_brilliant(cards, brilliant, since, master, detail_fetcher, report):
+def _same_day_twin(cards, kind, idols, date, name):
+    """同じ種別・アイドル・日付で名前が近似一致するカード（二重登録の疑い）。なければ None。"""
+    return next((x for x in cards if x["kind"] == kind and x["date"] == date
+                 and set(idols) & set(x["tags"]) and similar(name, x["name"]) >= FUZZY), None)
+
+
+def _excluded_key(kind, idol, name):
+    return kind, idol, _key(name)
+
+
+def _update_excluded(excluded, wiki_cards):
+    """wiki のコミュ数を除外リスト（キー → 項目の dict）に反映する。
+
+    コミュ数が0のサポートカードは記録し、1以上になったカードは外す。
+    """
+    groups = {}
+    for c in wiki_cards:
+        if c["kind"] == "S":
+            groups.setdefault(_excluded_key(S, c["idol"], c["name"]), []).append(c)
+    for key, same in groups.items():
+        if any((c.get("commu") or 0) >= 1 for c in same):
+            excluded.pop(key, None)
+        elif all(c.get("commu") == 0 for c in same):
+            first = min(same, key=lambda c: c["date"])
+            excluded[key] = dict(kind=S, idol=first["idol"], name=normalize_title(first["name"]),
+                                 date=iso(first["date"]), reason="no_commu")
+
+
+def _sort_excluded(entries):
+    """date 降順、同じ日は idol・name の昇順。"""
+    out = sorted(entries, key=lambda e: (e["idol"], e["name"], e["kind"]))
+    out.sort(key=lambda e: e["date"], reverse=True)
+    return out
+
+
+def _add_from_brilliant(cards, brilliant, since, master, detail_fetcher, excluded, report):
     """wiki が使えないときに、BRILLI@NT にあって未登録のカードを cards に追加する。"""
     years = [c["year"] for c in brilliant if c.get("year")]
     recent = [c for c in brilliant if not years or (c.get("year") or 0) >= max(years) - 1]
@@ -97,6 +134,25 @@ def _add_from_brilliant(cards, brilliant, since, master, detail_fetcher, report)
         if registered(KIND_OF[c["kind"]]):
             continue
         source = f'【{name}】{"・".join(idols)}'
+
+        def excluded_entry(kind):
+            keys = (_excluded_key(kind, idol, name) for idol in idols)
+            return next((excluded[k] for k in keys if k in excluded), None)
+
+        def skip(entry):
+            report["skipped_excluded"].append(f'{entry["date"]} {entry["kind"][:-4]} {source}')
+
+        entry = excluded_entry(KIND_OF[c["kind"]])
+        if entry:
+            skip(entry)
+            # 詳細ページを読まなくても日付がわかるので、打ち切りの数え方は読んだ場合とそろえる
+            if since is not None and to_date(entry["date"]) < since:
+                old += 1
+                if old >= OLD_LIMIT:
+                    break
+            else:
+                old = 0
+            continue
         try:
             detail = detail_fetcher(c["url"])
         except Exception as e:
@@ -123,10 +179,18 @@ def _add_from_brilliant(cards, brilliant, since, master, detail_fetcher, report)
         kind = KIND_OF[kc]
         if registered(kind):
             continue
+        entry = excluded_entry(kind)
+        if entry:
+            skip(entry)
+            continue
         if not detail["rarity"]:
             report["detail_failed"].append(f"{source}（レアリティがありません: {c['url']}）")
             continue
         label = f'{d.isoformat()} {kind[:-4]} {detail["rarity"]} {source}'
+        twin = _same_day_twin(cards, kind, idols, d.isoformat(), name)
+        if twin:
+            report["fuzzy_candidates"].append(f'{label} ≈ 【{twin["name"]}】（{twin["id"]}）（未追加・要確認）')
+            continue
         for x in existing:
             if x["kind"] == kind and set(idols) & set(x["tags"]) and similar(name, x["name"]) >= FUZZY:
                 report["fuzzy_candidates"].append(f'{label} ≈ 【{x["name"]}】（{x["id"]}）追加した')
@@ -167,6 +231,10 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
         raise FileNotFoundError(f"registry.json を読み込めません: {registry_path}")
     images = registry["images"]
     master = load_master(data_dir / "master.yaml")
+    excluded_path = data_dir / EXCLUDED_FILE
+    loaded_excluded = load_yaml(excluded_path, [])
+    excluded = {_excluded_key(e["kind"], e["idol"], e["name"]): dict(e, date=iso(e.get("date")))
+                for e in loaded_excluded}
 
     cards = [dict(c, date=iso(c.get("date")), tags=split_tags(c.get("tags"))) for c in cards]
     wiki_cards = [] if fallback else wiki["cards"]  # 空なら wiki に依存する処理は何もしない
@@ -174,7 +242,8 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
     report = dict(mode="brilliant_fallback" if fallback else "full", needs_commu_check=[], detail_failed=[],
                   removed_no_commu=[], kept_no_commu_with_curation=[], added=[], excluded_no_commu=[],
                   fuzzy_candidates=[], older_unregistered=[], coll_changed=[], links_added=0,
-                  fuzzy_matches=[], new_events=[], unlisted_pickups=[], no_image=[])
+                  fuzzy_matches=[], new_events=[], unlisted_pickups=[], no_image=[], skipped_excluded=[])
+    _update_excluded(excluded, wiki_cards)
 
     def wiki_pool(kc, idol):
         return [c for c in wiki_cards if c["kind"] == kc and c["idol"] == idol]
@@ -209,6 +278,10 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
             if in_window:
                 report["excluded_no_commu"].append(label)
             continue
+        twin = _same_day_twin(cards, kind, [idol], d.isoformat(), c["name"]) if in_window else None
+        if twin:
+            report["fuzzy_candidates"].append(f'{label} ≈ 【{twin["name"]}】（{twin["id"]}）（未追加・要確認）')
+            continue
         for x in existing:
             if x["kind"] == kind and idol in x["tags"] and similar(c["name"], x["name"]) >= FUZZY:
                 report["fuzzy_candidates"].append(
@@ -226,7 +299,7 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
 
     if fallback:
         _add_from_brilliant(cards, brilliant, since, master, detail_fetcher or fetch_brilliant_card_detail,
-                            report)
+                            excluded, report)
 
     seen = set()
     for x in cards:
@@ -331,6 +404,9 @@ def sync_catalog(wiki, brilliant, gamedbs, *, data_dir=DATA_DIR, registry_path=R
     report["sprite_plan"] = {k: len(v) for k, v in plan.items()}
     if not dry_run:
         dump_yaml(cards, cards_path)
+        new_excluded = _sort_excluded(excluded.values())
+        if new_excluded != loaded_excluded:
+            dump_yaml(new_excluded, excluded_path)
     return cards, plan, report
 
 

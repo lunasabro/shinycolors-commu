@@ -15,7 +15,9 @@ import unicodedata
 from pathlib import Path
 
 from .build_site_data import CARD_KINDS, COLS, SCENARIO_KINDS
+from .fetch_episodes import STATE_FILE, STATE_STATUSES
 from .models import ROOT, image_of, load_json, load_yaml, split_tags
+from .sync_catalog import EXCLUDED_FILE
 
 MASTER_KEYS = {"units": dict, "idol_colors": dict, "unit_logos": dict, "collections": list, "kinds": dict}
 RARITIES = ("UR", "SSR", "SR", "R")
@@ -241,6 +243,45 @@ class _Checker:
                     self.error(f"{where}: title は空でない文字列にしてください: {e.get('title')!r}")
         return episodes
 
+    # ---- excluded_cards.yaml / episodes_state.yaml ------------------------
+    def excluded_cards(self):
+        """任意のファイル。"""
+        name = f"data/{EXCLUDED_FILE}"
+        items = self.load(name, required=False)
+        if items is None:
+            return
+        if not isinstance(items, list):
+            self.error(f"{name}: 最上位はリストにしてください")
+            return
+        for n, x in enumerate(items, 1):
+            where = f"{name} の{n}件目"
+            if not isinstance(x, dict):
+                self.error(f"{where}: マッピングではありません: {x!r}")
+                continue
+            for key in ("kind", "idol", "name", "date"):
+                if not _is_text(x.get(key)):
+                    self.error(f"{where}: {key} は空でない文字列にしてください: {x.get(key)!r}")
+
+    def episodes_state(self):
+        """任意のファイル。"""
+        name = f"data/{STATE_FILE}"
+        state = self.load(name, required=False)
+        if state is None:
+            return
+        if not isinstance(state, dict):
+            self.error(f"{name}: 最上位はマッピングにしてください")
+            return
+        for key, value in state.items():
+            where = f"{name}: {key}"
+            if not isinstance(value, dict):
+                self.error(f"{where} の値はマッピングにしてください: {value!r}")
+                continue
+            if value.get("status") not in STATE_STATUSES:
+                self.error(f"{where} の status は {'/'.join(STATE_STATUSES)} のどれかにしてください: "
+                           f"{value.get('status')!r}")
+            if not _is_date(value.get("checked")):
+                self.error(f"{where} の checked は YYYY-MM-DD の実在する日付にしてください: {value.get('checked')!r}")
+
     # ---- sprites -----------------------------------------------------------
     def registry(self):
         """使える registry（sheets・images・cols）か None を返す。"""
@@ -378,6 +419,8 @@ def validate_all(root=ROOT, check_data_json=True):
 
     curation = c.curation(ids, master)
     episodes = c.episodes(ids)
+    c.excluded_cards()
+    c.episodes_state()
     registry = c.registry()
     if registry is not None:
         c.image_urls(scenarios, curation, registry)
