@@ -37,7 +37,7 @@
   button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent);
                    font-weight: 600; padding: 9px 26px; }
   button:disabled { opacity: .55; cursor: progress; }
-  input[type="text"], input[type="search"], select, textarea {
+  input[type="text"], input[type="search"], input[type="number"], select, textarea {
     width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; }
   textarea { min-height: 74px; resize: vertical; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -75,6 +75,21 @@
   .suggest { list-style: none; margin: 6px 0 0; padding: 0; max-height: 340px; overflow: auto; }
   .suggest button { width: 100%; text-align: left; margin-bottom: 4px; }
   .suggest button[aria-pressed="true"] { border-color: var(--accent); background: var(--soft); }
+  button.primary:disabled, button.danger:disabled, #w-stop:disabled { cursor: default; }
+  button.danger { color: var(--error); }
+  .count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 10px;
+           background: var(--accent); color: var(--accent-fg); font-size: 11px; font-weight: 700; }
+  #view-watch > * + * { margin-top: 16px; }
+  .watch-state { font-size: 17px; font-weight: 700; }
+  .watch-info { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 14px; margin: 8px 0 0; }
+  .watch-info dt { color: var(--muted); font-size: 12px; }
+  .watch-info dd { margin: 0; overflow-wrap: anywhere; }
+  .last-thumb { max-width: 320px; }
+  .session { margin-top: 10px; }
+  .thumbs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px 0; }
+  @media (max-width: 560px) { .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .thumbs img { width: 100%; border-radius: 6px; aspect-ratio: 16 / 9; object-fit: cover; }
+  .picker .suggest { max-height: 240px; }
 </style>
 </head>
 <body>
@@ -89,6 +104,7 @@
   <nav role="tablist">
     <button type="button" role="tab" id="tab-search" aria-selected="true">検索</button>
     <button type="button" role="tab" id="tab-ingest" aria-selected="false">フレーム登録</button>
+    <button type="button" role="tab" id="tab-watch" aria-selected="false">自動収集<span class="count" id="pending-badge" hidden></span></button>
   </nav>
 
   <section id="view-search" class="columns">
@@ -151,6 +167,41 @@
       <div class="stage" id="i-done" hidden><img id="i-done-thumb" alt="登録したフレーム"></div>
     </form>
   </section>
+
+  <section id="view-watch" hidden>
+    <form class="panel" id="watch-form">
+      <div class="watch-state" id="w-state" role="status">状態を確認中…</div>
+      <dl class="watch-info">
+        <dt>今回の保存コマ数</dt><dd id="w-saved">–</dd>
+        <dt>現在のセッション</dt><dd id="w-session">–</dd>
+        <dt>保存先</dt><dd id="w-parent">–</dd>
+      </dl>
+      <div class="stage last-thumb" id="w-last" hidden><img id="w-last-thumb" alt="最後に保存したコマ"></div>
+      <div class="row">
+        <label class="grow"><span class="hint">ウィンドウ検出キーワード（カンマ区切り可）</span>
+          <input type="text" id="w-keyword" value="シャイニーカラーズ"></label>
+        <label><span class="hint">監視間隔（秒）</span>
+          <input type="number" id="w-interval" value="0.4" min="0.1" max="60" step="any" required></label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="w-fullscreen"> 画面全体を撮る</label>
+        <label><input type="checkbox" id="w-check" checked> コミュ画面だけ保存</label>
+        <label><input type="checkbox" id="w-ocr" checked> OCR を使う</label>
+      </div>
+      <div class="field"><span>プリセット（任意。指定しなければ未分類セッションとして収集）</span>
+        <div id="w-preset"></div></div>
+      <div class="row">
+        <button class="primary" id="w-start" disabled>自動収集を開始</button>
+        <button type="button" id="w-stop" disabled>停止</button>
+      </div>
+      <p class="message" id="w-message" role="status"></p>
+    </form>
+    <div>
+      <div class="title">未分類セッション</div>
+      <p class="message" id="p-message" role="status"></p>
+      <div id="p-list"></div>
+    </div>
+  </section>
 </main>
 
 <script>
@@ -202,6 +253,8 @@ function showStats(stats) {
   $("st-frames").textContent = stats.frames;
   $("st-cards").textContent = stats.cards;
   $("st-episodes").textContent = stats.episodes;
+  $("pending-badge").textContent = stats.pending_sessions;
+  $("pending-badge").hidden = !stats.pending_sessions;
 }
 
 async function loadStats() {
@@ -222,13 +275,19 @@ let activeTab = "search";
 
 function showTab(name) {
   activeTab = name;
-  for (const tab of ["search", "ingest"]) {
+  for (const tab of ["search", "ingest", "watch"]) {
     $("view-" + tab).hidden = tab !== name;
     $("tab-" + tab).setAttribute("aria-selected", String(tab === name));
   }
 }
 $("tab-search").onclick = () => showTab("search");
 $("tab-ingest").onclick = () => showTab("ingest");
+$("tab-watch").onclick = () => {
+  showTab("watch");
+  refreshWatch();
+  loadPending();
+  loadStats();
+};
 
 // ---- 画像入力
 
@@ -297,7 +356,7 @@ const slots = {
 
 document.addEventListener("paste", (event) => {
   const item = [...event.clipboardData.items].find((i) => i.type.startsWith("image/"));
-  if (!item) return;  // 文字の貼り付けはそのまま
+  if (!item || !slots[activeTab]) return;  // 文字の貼り付けはそのまま
   event.preventDefault();
   slots[activeTab].set(item.getAsFile());
 });
@@ -308,7 +367,7 @@ const hasFiles = (event) => event.dataTransfer.types.includes("Files");
 window.addEventListener("dragover", (event) => {
   if (!hasFiles(event)) return;
   event.preventDefault();
-  dropZone().classList.add("over");
+  if (slots[activeTab]) dropZone().classList.add("over");
 });
 window.addEventListener("dragleave", (event) => {
   if (!event.relatedTarget) dropZone().classList.remove("over");
@@ -317,7 +376,7 @@ window.addEventListener("drop", (event) => {
   if (!hasFiles(event)) return;
   event.preventDefault();
   dropZone().classList.remove("over");
-  slots[activeTab].set(event.dataTransfer.files[0]);
+  slots[activeTab]?.set(event.dataTransfer.files[0]);
 });
 
 // ---- 検出領域のオーバーレイ
@@ -517,8 +576,304 @@ $("ingest-form").onsubmit = async (event) => {
   }
 };
 
+// ---- カード選択（プリセットと一括確定で共通）
+
+function cardPicker(onChange = () => {}) {
+  const root = el("div", "picker");
+  const query = el("input"), list = el("ul", "suggest"), chosen = el("div", "row");
+  const name = el("div", "grow"), reset = el("button", "", "選び直す");
+  const epSelect = el("select"), manual = el("input"), manualTitle = el("input");
+  query.type = "search";
+  query.autocomplete = "off";
+  query.placeholder = "カード / シナリオを検索";
+  query.setAttribute("aria-label", query.placeholder);
+  epSelect.setAttribute("aria-label", "話");
+  manual.type = manualTitle.type = "text";
+  manual.placeholder = "話番号（例: ep01。空でも可）";
+  manualTitle.placeholder = "話タイトル（任意）";
+  reset.type = "button";
+  chosen.append(name, reset, epSelect, manual, manualTitle);
+  root.append(query, list, chosen);
+
+  let item = null, timer = 0, seq = 0;
+  const showManual = () => { manual.hidden = manualTitle.hidden = epSelect.value !== "manual"; };
+  const select = (next) => {
+    item = next;
+    seq++;
+    clearTimeout(timer);
+    list.replaceChildren();
+    query.value = manual.value = manualTitle.value = "";
+    query.hidden = !!item;
+    chosen.hidden = !item;
+    if (item) {
+      name.replaceChildren(el("div", "title", `${item.rarity} ${item.name}`.trim()), el("div", "id", item.id));
+      epSelect.replaceChildren(new Option("（話を指定しない）", ""));
+      for (const e of item.episodes) {
+        epSelect.add(new Option([e.ep, e.label, e.title].filter(Boolean).join(" ｜ "), e.ep));
+      }
+      epSelect.add(new Option("手入力する", "manual"));
+      if (!item.episodes.length) epSelect.value = "manual";
+      showManual();
+    }
+    onChange();
+  };
+  const search = async () => {
+    const current = ++seq;
+    if (!query.value.trim()) return list.replaceChildren();
+    try {
+      const data = await api(`/api/catalog?limit=30&q=${encodeURIComponent(query.value)}`);
+      if (current !== seq) return;
+      const rows = data.items.map((found) => {
+        const row = el("li"), button = el("button");
+        button.type = "button";
+        button.append(el("div", "title", `${found.rarity} ${found.name}`.trim()),
+          el("div", "hint", [found.kind, found.tags.join("・"), found.date].filter(Boolean).join(" / ")));
+        button.onclick = () => select(found);
+        row.append(button);
+        return row;
+      });
+      list.replaceChildren(...(rows.length ? rows : [el("li", "hint", "一致する候補がありません")]));
+    } catch (e) {
+      if (current === seq) list.replaceChildren(el("li", "message error", e.message));
+    }
+  };
+  query.oninput = () => {
+    clearTimeout(timer);
+    timer = setTimeout(search, 200);
+  };
+  // Enter で外側のフォーム（自動収集の開始）が送られないようにする
+  for (const input of [query, manual, manualTitle]) {
+    input.onkeydown = (event) => { if (event.key === "Enter") event.preventDefault(); };
+  }
+  epSelect.onchange = showManual;
+  reset.onclick = () => select(null);
+  select(null);
+
+  return {
+    element: root,
+    value() {
+      if (!item) return null;
+      const typed = epSelect.value === "manual";
+      return {
+        parent_id: item.id,
+        ep: typed ? normalizeEp(manual.value) : epSelect.value,
+        ep_title: typed ? manualTitle.value : "",
+      };
+    },
+  };
+}
+
+// ---- 自動ウォッチャー
+
+let watch = null;  // 最後に取得した /api/watch/status
+let watchTimer = 0;
+let watchSeq = 0;
+let watchBusy = false;
+// 再読み込みで入力中の選択が消えないよう、未分類セッションのカードは使い回す
+const sessionCards = new Map();
+let pendingSeq = 0;
+
+const preset = cardPicker();
+$("w-preset").append(preset.element);
+
+function showWatch(status) {
+  const previous = watch;
+  watch = status;
+  const running = status.running;
+  const state = !running ? "停止中"
+    : status.error ? "エラー（監視は継続中）"
+    : !status.reason ? "監視を開始しています…"
+    : !status.window_found ? "ウィンドウ未検出"
+    : status.in_commu ? "コミュ検出中" : "監視中（コミュ画面を待っています）";
+  if ($("w-state").textContent !== state) $("w-state").textContent = state;
+  $("w-saved").textContent = status.saved_count;
+  $("w-session").textContent = status.session_id || "–";
+  $("w-parent").textContent = !status.parent_id ? "–"
+    : [status.parent_id, status.ep, status.ep_title].filter(Boolean).join(" ｜ ");
+  if (status.last_frame_id === null) {
+    $("w-last").hidden = true;
+    $("w-last-thumb").removeAttribute("src");
+  } else {
+    const src = `/api/thumb/${encodeURIComponent(status.last_frame_id)}`;
+    if ($("w-last-thumb").getAttribute("src") !== src) $("w-last-thumb").src = src;
+    $("w-last").hidden = false;
+  }
+  $("w-start").disabled = watchBusy || running;
+  $("w-stop").disabled = watchBusy || !running;
+  if (status.error) setMessage("w-message", status.error, "error");
+  else if (previous && previous.error) setMessage("w-message", "");
+  for (const entry of sessionCards.values()) entry.update();
+
+  // 保存・セッション終了・停止で、件数と一覧が変わる
+  if (previous && (previous.saved_count !== status.saved_count || previous.running !== running
+      || previous.parent_id !== status.parent_id)) {
+    loadStats();
+    if (activeTab === "watch") loadPending();
+  }
+}
+
+function scheduleWatch() {
+  clearTimeout(watchTimer);
+  if (watch && watch.running) watchTimer = setTimeout(refreshWatch, 2000);
+}
+
+async function refreshWatch() {
+  if (watchBusy) return;
+  clearTimeout(watchTimer);
+  const seq = ++watchSeq;
+  try {
+    const status = await api("/api/watch/status");
+    if (seq !== watchSeq) return;  // 古い応答は捨てる
+    showWatch(status);
+  } catch (e) {
+    if (seq !== watchSeq) return;
+    setMessage("w-message", e.message, "error");
+  }
+  scheduleWatch();
+}
+
+async function controlWatch(path, body) {
+  watchBusy = true;
+  watchSeq++;  // 操作前に出した status の応答は捨てる
+  clearTimeout(watchTimer);
+  $("w-start").disabled = $("w-stop").disabled = true;
+  setMessage("w-message", "");
+  try {
+    const status = await api(path, body);
+    watchBusy = false;
+    showWatch(status);
+    if (status.started === false) {
+      setMessage("w-message", "すでに動作中のため、今の設定は反映されていません", "error");
+    }
+    scheduleWatch();
+  } catch (e) {
+    watchBusy = false;
+    await refreshWatch();
+    setMessage("w-message", e.message, "error");
+  }
+}
+
+$("watch-form").onsubmit = (event) => {
+  event.preventDefault();
+  controlWatch("/api/watch/start", {
+    window_keyword: $("w-keyword").value,
+    interval: Number($("w-interval").value),
+    fullscreen: $("w-fullscreen").checked,
+    check_commu: $("w-check").checked,
+    use_ocr: $("w-ocr").checked,
+    ...preset.value(),
+  });
+};
+$("w-stop").onclick = () => controlWatch("/api/watch/stop", {});
+
+// ---- 未分類セッション
+
+function sessionCard(parentId) {
+  const card = el("article", "panel session");
+  const info = el("div"), row = el("div", "row"), message = el("p", "message error");
+  const assign = el("button", "primary", "このカード・話で一括確定");
+  const discard = el("button", "danger", "破棄");
+  const note = el("p", "hint", "記録中のため操作できません（コミュが終わるか、停止すると操作できます）");
+  assign.type = discard.type = "button";
+  const entry = { element: card, info, count: 0, shown: "", busy: false, update: () => {} };
+  const picker = cardPicker(() => entry.update());
+  entry.update = () => {
+    const recording = !!watch && watch.running && watch.parent_id === parentId;
+    note.hidden = !recording;
+    assign.disabled = entry.busy || recording || !picker.value();
+    discard.disabled = entry.busy || recording;
+  };
+
+  const send = async (path, body) => {
+    entry.busy = true;
+    entry.update();
+    message.textContent = "";
+    try {
+      const result = await api(path, body);
+      showStats(result.stats);
+      const done = result.updated ?? result.deleted;
+      setMessage("p-message", !done ? "対象のセッションはすでにありません"
+        : `${done} コマを${result.updated !== undefined ? "確定" : "破棄"}しました`, done ? "ok" : "error");
+      await loadPending();
+      loadStats();
+    } catch (e) {
+      message.textContent = e.message;
+    } finally {
+      entry.busy = false;
+      entry.update();
+    }
+  };
+  assign.onclick = () => {
+    const value = picker.value();
+    if (!value) return;
+    send("/api/pending/assign", {
+      old_parent_id: parentId, new_parent_id: value.parent_id, ep: value.ep, ep_title: value.ep_title,
+    });
+  };
+  discard.onclick = () => {
+    if (!confirm(`未分類セッション（${entry.count} コマ）を破棄します。元に戻せません。`)) return;
+    send("/api/pending/delete", { parent_id: parentId });
+  };
+
+  row.append(assign, discard);
+  card.append(info, picker.element, row, note, message);
+  entry.update();
+  return entry;
+}
+
+function fillSession(entry, session) {
+  const shown = JSON.stringify(session);
+  if (shown === entry.shown) return;
+  entry.shown = shown;
+  entry.count = session.count;
+  const thumbs = el("div", "thumbs");
+  for (const id of session.sample_frame_ids) {
+    const image = el("img");
+    image.alt = "収集したコマ";
+    image.loading = "lazy";
+    image.onerror = () => image.replaceWith(el("p", "hint", "サムネイルなし"));
+    image.src = `/api/thumb/${encodeURIComponent(id)}`;
+    thumbs.append(image);
+  }
+  entry.info.replaceChildren(
+    el("div", "title", `${new Date(session.created_at).toLocaleString("ja-JP")} ｜ ${session.count} コマ`),
+    el("div", "id", session.session_id),
+    el("div", "", `推定話タイトル: ${session.ep_title_guess || "-"}`),
+    el("div", "", `話者: ${session.speakers.join("・") || "-"}`),
+    thumbs);
+}
+
+async function loadPending() {
+  const seq = ++pendingSeq;
+  try {
+    const sessions = await api("/api/pending");
+    if (seq !== pendingSeq) return;
+    const alive = new Set(sessions.map((s) => s.parent_id));
+    for (const [id, entry] of sessionCards) {
+      if (alive.has(id)) continue;
+      entry.element.remove();
+      sessionCards.delete(id);
+    }
+    $("p-list").querySelector(":scope > .hint")?.remove();
+    let next = $("p-list").firstChild;
+    for (const session of sessions) {
+      let entry = sessionCards.get(session.parent_id);
+      if (!entry) sessionCards.set(session.parent_id, entry = sessionCard(session.parent_id));
+      fillSession(entry, session);
+      entry.update();
+      // 位置が合っているものは動かさない（動かすと入力欄のフォーカスが外れる）
+      if (entry.element === next) next = next.nextSibling;
+      else $("p-list").insertBefore(entry.element, next);
+    }
+    if (!sessions.length) $("p-list").append(el("p", "hint", "未分類のセッションはありません"));
+  } catch (e) {
+    if (seq === pendingSeq) setMessage("p-message", e.message, "error");
+  }
+}
+
 loadStats();
 suggest();
+refreshWatch();
 </script>
 </body>
 </html>

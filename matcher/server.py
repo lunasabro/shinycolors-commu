@@ -31,7 +31,8 @@ from .ingest import _last_seq
 from .layout import REGIONS, make_thumbnail_webp
 from .ocr import extract_text_and_speaker, get_ocr_backend
 from .search import CatalogLookup, MatcherEngine
-from .store import DEFAULT_DB, MatcherStore
+from .store import DEFAULT_DB, PENDING_PREFIX, MatcherStore
+from .watch import DEFAULT_WINDOW, WatcherController
 
 log = logging.getLogger(__name__)
 
@@ -40,6 +41,7 @@ MAX_BODY = 20 * 1024 * 1024
 _MAX_DRAIN = 4 * MAX_BODY  # 上限超過の本文は、この量までは読み捨ててから 413 を返す
 _MAX_PIXELS = 40_000_000
 _MIN_SIDE = 16
+_MIN_INTERVAL, _MAX_INTERVAL = 0.1, 60.0
 _LOOPBACK = {"127.0.0.1", "localhost", "::1"}
 _CSP = (
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
@@ -127,6 +129,23 @@ def _image(body: dict) -> Image.Image | None:
         raise ApiError("画像を読めません") from None
 
 
+def _interval(body: dict) -> float:
+    value = body.get("interval")
+    if value is None:
+        return 0.4
+    # 範囲の比較は NaN や巨大な整数もここで弾ける
+    if type(value) not in (int, float) or not _MIN_INTERVAL <= value <= _MAX_INTERVAL:
+        raise ApiError(f"interval は {_MIN_INTERVAL}〜{_MAX_INTERVAL:g} の数値にしてください")
+    return float(value)
+
+
+def _pending_id(body: dict, key: str) -> str:
+    value = _string(body, key, 500)
+    if not value.startswith(PENDING_PREFIX) or value == PENDING_PREFIX:
+        raise ApiError(f"{key} は未分類セッション（{PENDING_PREFIX}…）の ID にしてください")
+    return value
+
+
 # ---------------------------------------------------------------- アプリ本体
 
 
@@ -143,8 +162,12 @@ class MatcherApp:
         )
         self.lock = threading.RLock()
         self._data_version = self._read_data_version()
+        self.ocr_prefer = ocr_prefer
+        self.watcher = WatcherController(db_path, on_saved=self._on_saved)
 
     def close(self) -> None:
+        # ウォッチャーのスレッドは on_saved で lock を取るので、止めるのは lock の外で
+        self.watcher.stop()
         with self.lock:
             self.store.close()
 
@@ -233,6 +256,74 @@ class MatcherApp:
             "stats": stats,
         }
 
+    # ---- 自動収集
+
+    def _on_saved(self, result: dict) -> None:
+        with self.lock:
+            self.engine.invalidate_cache()
+
+    def watch_status(self) -> dict:
+        return self.watcher.status()
+
+    def watch_start(self, body: dict) -> dict:
+        parent_id = _string(body, "parent_id", 500)
+        ep, ep_title = _string(body, "ep", 50), _string(body, "ep_title", 200)
+        if parent_id and not self.catalog.has(parent_id):
+            raise ApiError(f"カタログにない ID です: {parent_id}")
+        if (ep or ep_title) and not parent_id:
+            raise ApiError("ep を指定するには parent_id が必要です")
+        started = self.watcher.start(
+            interval=_interval(body),
+            window_keyword=_string(body, "window_keyword", 200) or DEFAULT_WINDOW,
+            fullscreen=_bool(body, "fullscreen", False),
+            ocr_prefer=self.ocr_prefer,
+            catalog=self.catalog,
+            preset_parent_id=parent_id,
+            preset_ep=ep,
+            preset_ep_title=ep_title,
+            check_commu=_bool(body, "check_commu", True),
+            use_ocr=_bool(body, "use_ocr", True),
+        )
+        # すでに動いていた場合、指定した設定は反映されない（started が False）
+        return {"started": started, **self.watcher.status()}
+
+    def watch_stop(self, body: dict) -> dict:
+        self.watcher.stop()
+        return self.watcher.status()
+
+    # ---- 未分類セッション
+
+    def pending(self) -> list[dict]:
+        with self.lock:
+            return self.store.list_pending_sessions()
+
+    def _check_not_recording(self, parent_id: str) -> None:
+        """記録中のセッションを動かすと、続きのコマが未分類に取り残される。"""
+        status = self.watcher.status()
+        if status["running"] and status["parent_id"] == parent_id:
+            raise ApiError("このセッションは記録中です。自動収集を停止してから操作してください", 409)
+
+    def pending_assign(self, body: dict) -> dict:
+        old = _pending_id(body, "old_parent_id")
+        new = _string(body, "new_parent_id", 500)
+        ep, ep_title = _string(body, "ep", 50), _string(body, "ep_title", 200)
+        if not self.catalog.has(new):
+            raise ApiError(f"カタログにない ID です: {new}")
+        ep_title = ep_title or self.catalog.episode(new, ep)["title"]
+        with self.lock:
+            self._check_not_recording(old)
+            updated = self.store.reassign_parent(old, new, ep=ep, ep_title=ep_title)
+            self.engine.invalidate_cache()
+            return {"updated": updated, "stats": self.store.stats()}
+
+    def pending_delete(self, body: dict) -> dict:
+        parent_id = _pending_id(body, "parent_id")
+        with self.lock:
+            self._check_not_recording(parent_id)
+            deleted = self.store.delete_by_parent(parent_id)
+            self.engine.invalidate_cache()
+            return {"deleted": deleted, "stats": self.store.stats()}
+
 
 # ---------------------------------------------------------------- HTTP
 
@@ -282,6 +373,10 @@ class _Handler(BaseHTTPRequestHandler):
                        {"Content-Security-Policy": _CSP})
         elif url.path == "/api/stats":
             self._json(app.stats())
+        elif url.path == "/api/watch/status":
+            self._json(app.watch_status())
+        elif url.path == "/api/pending":
+            self._json(app.pending())
         elif url.path == "/api/catalog":
             query = parse_qs(url.query)
             try:
@@ -301,7 +396,15 @@ class _Handler(BaseHTTPRequestHandler):
         # 応答の前に本文を読み切る（残したまま閉じると、相手に応答が届かないことがある）
         data = self._read_body()
         self._check_host()
-        routes = {"/api/search": self.server.app.search, "/api/ingest": self.server.app.ingest}
+        app = self.server.app
+        routes = {
+            "/api/search": app.search,
+            "/api/ingest": app.ingest,
+            "/api/watch/start": app.watch_start,
+            "/api/watch/stop": app.watch_stop,
+            "/api/pending/assign": app.pending_assign,
+            "/api/pending/delete": app.pending_delete,
+        }
         action = routes.get(urlsplit(self.path).path)
         if action is None:
             raise ApiError("見つかりません", 404)
@@ -335,7 +438,7 @@ class _Handler(BaseHTTPRequestHandler):
             raise ApiError("本文が途中で切れています")
         return data
 
-    def _json(self, payload: dict, status: int = 200) -> None:
+    def _json(self, payload: dict | list, status: int = 200) -> None:
         data = json.dumps(payload, ensure_ascii=False, default=str).encode("utf-8")
         self._send(status, data, "application/json; charset=utf-8")
 

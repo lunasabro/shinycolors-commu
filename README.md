@@ -63,6 +63,7 @@ matcher/              ローカル専用のマルチモーダル照合エンジ�
   store.py            SQLite（work/matcher.db）
   ingest.py           正解フレームの登録
   search.py           検索
+  watch.py            コミュ画面の自動保存
   server.py, ui.html  Web UI と API
 ```
 
@@ -75,7 +76,10 @@ python -m matcher.server                                          # Web UI（htt
 python -m matcher.ingest images --parent-id "<id>" --ep ep01 shots/  # 画像を登録
 python -m matcher.ingest jsonl records.jsonl                      # まとめて登録
 python -m matcher.search screenshot.png                           # コマンドで検索
+python -m matcher.watch                                           # コミュ画面を自動で保存（Windows）
 ```
+
+コミュを読み進めるだけで、止まった画面が自動で保存される。どのカードか決まらなかった分は、Web UI の「自動収集」タブの「未分類セッション」でカードと話を選んで一括確定する。
 
 詳しい手順は [RUNBOOK.md](RUNBOOK.md#ローカル照合エンジンmatcher)。OCR がなくても画像だけで検索でき、台詞を手で入力することもできる。
 

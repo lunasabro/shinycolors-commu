@@ -19,6 +19,10 @@ from pipeline.models import ROOT
 from .features import DIM, bytes_to_vec, vec_to_bytes
 
 DEFAULT_DB = ROOT / "work" / "matcher.db"
+PENDING_PREFIX = "_pending:"  # どの親のコミュか決まっていないセッションの parent_id
+
+# LIKE では "_" が任意の 1 文字になるので、前方一致は substr で調べる
+_IS_PENDING = f"substr(parent_id, 1, {len(PENDING_PREFIX)}) = '{PENDING_PREFIX}'"
 
 # ひらがな・カタカナ（長音を含む）・漢字（々〆〇と拡張領域を含む）・英数以外
 _DROP = re.compile(
@@ -226,7 +230,65 @@ class MatcherStore:
         with self.conn:
             return self.conn.execute(sql, args).rowcount
 
+    def reassign_parent(self, old_parent_id: str, new_parent_id: str, ep: str = "",
+                        ep_title: str = "") -> int:
+        """old_parent_id の全フレームを別の親・話に付け替え、件数を返す。
+
+        ep は指定値で上書きする。ep_title は空なら元の値を残す。seq は変えない。
+        """
+        if not new_parent_id:
+            raise ValueError("new_parent_id は必須です")
+        title = str(ep_title or "")
+        with self.conn:
+            return self.conn.execute(
+                "UPDATE frames SET parent_id = ?, ep = ?, "
+                "ep_title = CASE WHEN ? != '' THEN ? ELSE ep_title END WHERE parent_id = ?",
+                (str(new_parent_id), str(ep or ""), title, title, old_parent_id),
+            ).rowcount
+
     # ---- 読み込み
+
+    def list_frames(self, parent_id: str, ep: str | None = None, limit: int = 100) -> list[dict]:
+        """親（と話）のフレームを seq, id 順で返す。ep=None は全話。"""
+        sql = ("SELECT id, parent_id, ep, ep_title, seq, speaker, text, created_at "
+               "FROM frames WHERE parent_id = ?")
+        args: list = [parent_id]
+        if ep is not None:
+            sql += " AND ep = ?"
+            args.append(ep)
+        sql += " ORDER BY seq, id LIMIT ?"
+        args.append(max(int(limit), 0))
+        return [dict(r) for r in self.conn.execute(sql, args)]
+
+    def list_pending_sessions(self) -> list[dict]:
+        """未分類セッションを新しい順（最後に登録された順）に返す。"""
+        rows = self.conn.execute(
+            "SELECT id, parent_id, ep_title, speaker, created_at FROM frames "
+            f"WHERE {_IS_PENDING} ORDER BY seq, id"
+        ).fetchall()
+        groups: dict[str, list] = {}
+        for row in rows:
+            groups.setdefault(row["parent_id"], []).append(row)
+
+        sessions = []
+        for parent_id, frames in sorted(
+            groups.items(), key=lambda kv: max(r["id"] for r in kv[1]), reverse=True
+        ):
+            ids = [r["id"] for r in frames]
+            last = len(ids) - 1
+            samples = dict.fromkeys(ids[round(last * i / 3)] for i in range(4))
+            sessions.append({
+                "parent_id": parent_id,
+                "session_id": parent_id[len(PENDING_PREFIX):],
+                "count": len(ids),
+                "first_frame_id": ids[0],
+                "last_frame_id": ids[-1],
+                "sample_frame_ids": list(samples),
+                "ep_title_guess": next((r["ep_title"] for r in frames if r["ep_title"]), ""),
+                "speakers": list(dict.fromkeys(r["speaker"] for r in frames if r["speaker"])),
+                "created_at": min(r["created_at"] for r in frames),
+            })
+        return sessions
 
     def get_frame(self, frame_id) -> dict | None:
         """1 フレームの全列。ベクトルは ndarray（なければ None）。"""
@@ -264,6 +326,10 @@ class MatcherStore:
         result["episodes"] = self.conn.execute(
             "SELECT COUNT(*) FROM (SELECT DISTINCT parent_id, ep FROM frames WHERE ep != '')"
         ).fetchone()[0]
+        pending = self.conn.execute(
+            f"SELECT COUNT(DISTINCT parent_id), COUNT(*) FROM frames WHERE {_IS_PENDING}"
+        ).fetchone()
+        result["pending_sessions"], result["pending_frames"] = pending[0], pending[1]
         return result
 
     def load_search_cache(self) -> dict:
