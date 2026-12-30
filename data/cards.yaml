@@ -143,6 +143,14 @@
   coll:
   - AXE8
   link: https://imassc.gamedbs.jp/chara/show/5/1460
+- id: s:緋田美琴:2026-11-27:その一着をめぐって
+  kind: サポートアイドル
+  rarity: SSR
+  name: その一着をめぐって
+  date: '2026-11-27'
+  tags:
+  - 緋田美琴
+  link: https://brilliant.avalon-studio.work/shhis/mikoto/sono-itchaku-o-m.html
 - id: s:西城樹里:2026-11-27:伝えたいこと、伝わるもの
   kind: サポートアイドル
   rarity: SR
