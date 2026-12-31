@@ -19,7 +19,7 @@ from pathlib import Path
 from urllib.parse import quote, urljoin, urlsplit
 
 from .html_dom import parse_html
-from .models import dump_json, load_json
+from .models import dump_json, load_json, load_master
 
 WIKI_BASE = "https://wikiwiki.jp/shinycolors/"
 BRILLIANT_ORIGIN = "https://brilliant.avalon-studio.work"
@@ -236,8 +236,200 @@ def parse_wiki_gasha_html(html_text):
     return pickups
 
 
+# ---- wiki: イベント情報 / コミュ実装順 ----------------------------------------
+EVENT_PAGE, COMMU_ORDER_PAGE = "イベント情報", "コミュ実装順"
+
+_YMD = re.compile(r"([0-9]{4})\s*[/\-.年]\s*([0-9]{1,2})\s*[/\-.月]\s*([0-9]{1,2})")
+_FOOTNOTE = re.compile(r"(\s*\*[0-9]+)+$")
+_REWARD = re.compile(r"【([^】]*)】\s*([^【】]*)")
+_EMPTY_MARKS = frozenset(("", "-", "－", "―", "—", "×"))
+
+_UNIT_ALIASES = {"イルミネ": "イルミネーションスターズ", "放クラ": "放課後クライマックスガールズ",
+                 "アルスト": "アルストロメリア", "ストレイ": "ストレイライト", "コメ": "コメティック"}
+_GIVEN_NAMES = ("真乃 灯織 めぐる 恋鐘 摩美々 咲耶 結華 霧子 果穂 智代子 樹里 凛世 夏葉 甘奈 甜花 千雪 "
+                "あさひ 冬優子 愛依 透 円香 小糸 雛菜 にちか 美琴 ルカ 羽那 はるき はづき").split()
+_EXTRA_PEOPLE = {"はづき": "七草はづき", "七草はづき": "七草はづき", "天井": "天井努", "天井努": "天井努"}
+
+_MAIN_STORIES = ("W.I.N.G.", "ファン感謝祭", "G.R.A.D.", "Landing point", "S.T.E.P.", 'say "Halo"')
+
+
+def _grid(table):
+    """表を rowspan / colspan を展開したセルの2次元リストにする。"""
+    def span(cell, name):
+        value = cell.attr(name).strip()
+        return min(max(int(value), 1), 200) if re.fullmatch(r"[0-9]+", value) else 1
+
+    grid, pending = [], {}  # pending: 列 → (残りの行数, セル)
+    for tr in _rows_of(table):
+        row, col, cells = [], 0, list(_cells_of(tr))
+        while cells or any(k >= col for k in pending):
+            if col in pending:
+                left, cell = pending.pop(col)
+                if left > 1:
+                    pending[col] = (left - 1, cell)
+                row.append(cell)
+                col += 1
+            elif cells:
+                cell = cells.pop(0)
+                for _ in range(span(cell, "colspan")):
+                    if span(cell, "rowspan") > 1:
+                        pending[col] = (span(cell, "rowspan") - 1, cell)
+                    row.append(cell)
+                    col += 1
+            else:
+                row.append(None)
+                col += 1
+        grid.append(row)
+    return grid
+
+
+def _top_tables(doc):
+    return [t for t in doc.find_all("table") if t.parent.closest("table") is None]
+
+
+def _cell_text(row, i):
+    cell = row[i] if 0 <= i < len(row) else None
+    return re.sub(r"\s+", " ", cell.text).strip() if cell is not None else ""
+
+
+def _title(text):
+    return _FOOTNOTE.sub("", text).strip()
+
+
+def _first_date(text):
+    """文字列の最初の年月日を "YYYY-MM-DD" にする。なければ ""。"""
+    m = _YMD.search(text)
+    if not m:
+        return ""
+    try:
+        return datetime.date(*map(int, m.groups())).isoformat()
+    except ValueError:
+        return ""
+
+
+def _reward_of(note, idols):
+    """備考の「【カード名】アイドル名」を (カード名, アイドル名) にする。なければ ("", "")。"""
+    found = []
+    for name, rest in _REWARD.findall(note):
+        packed = _strip_spaces(rest)
+        idol = next((i for i in idols if packed.startswith(i)), None)
+        if idol:
+            return name.strip(), idol
+        m = re.match(r"[^\s（()）/／、,*]+", rest.strip())
+        if m and m.group().rstrip("?？"):
+            found.append((name.strip(), m.group().rstrip("?？")))
+    return found[0] if found else ("", "")
+
+
+def parse_wiki_events_html(html_text):
+    """イベント情報ページから、復刻でないシナリオイベントを返す。
+
+    戻り値は [{date（開始日）, name, reward_name, reward_idol}]。
+    """
+    idols = [m for members in load_master()["units"].values() for m in members]
+    out, seen = [], set()
+    for table in _top_tables(parse_html(html_text)):
+        columns = None
+        for row in _grid(table):
+            texts = [_strip_spaces(_cell_text(row, i)) for i in range(len(row))]
+            if {"期間", "イベント名", "系統"} <= set(texts):
+                columns = {h: texts.index(h) for h in ("期間", "イベント名", "系統", "備考") if h in texts}
+                continue
+            if columns is None:
+                continue
+            date = _first_date(_cell_text(row, columns["期間"]))
+            name = _title(_cell_text(row, columns["イベント名"]))
+            if (not date or not name or "【復刻】" in name
+                    or _strip_spaces(_title(_cell_text(row, columns["系統"]))) != "シナリオ"):
+                continue
+            reward_name, reward_idol = _reward_of(_cell_text(row, columns.get("備考", -1)), idols)
+            if (date, name) not in seen:
+                seen.add((date, name))
+                out.append({"date": date, "name": name, "reward_name": reward_name, "reward_idol": reward_idol})
+    return out
+
+
+def _column_names(units):
+    """コミュ実装順の列見出し → 正規のユニット名・フルネーム。"""
+    names = dict(_UNIT_ALIASES)
+    names.update({u: u for u in units})
+    for member in (m for members in units.values() for m in members):
+        names[member] = member
+        given = next((g for g in _GIVEN_NAMES if member.endswith(g)), None)
+        if given:
+            names[given] = member
+    names.update(_EXTRA_PEOPLE)
+    return names
+
+
+def _collapse_units(marked, units):
+    """ユニット全員がそろっていればユニット名にまとめる。並びは列の順。"""
+    full = {u for u, ms in units.items() if u in marked or set(ms) <= set(marked)}
+    unit_of = {m: u for u, ms in units.items() for m in ms}
+    out = []
+    for name in marked:
+        tag = unit_of[name] if unit_of.get(name) in full else name
+        if tag not in out:
+            out.append(tag)
+    return out
+
+
+def _main_story_name(name):
+    """本編の名称を data/scenarios.yaml の表記にする。"""
+    name = re.sub(r"[“”＂]", '"', name)
+    name = re.sub(r"\s*編$", "", name).strip()
+    key = _strip_spaces(name).rstrip(".").lower()
+    return next((s for s in _MAIN_STORIES if _strip_spaces(s).rstrip(".").lower() == key), name)
+
+
+def parse_wiki_commu_order_html(html_text):
+    """コミュ実装順ページから、イベントと本編の行を返す。
+
+    戻り値は [{date, kind, name, tags}]。表をまたいだ統合はしない。
+    """
+    units = load_master()["units"]
+    names = _column_names(units)
+    kinds = {"イベント": "イベントシナリオ", "本編": "プロデュースシナリオ"}
+    out = []
+    for table in _top_tables(parse_html(html_text)):
+        grid = _grid(table)
+        columns, in_header, started = {}, False, False
+        for row in grid:
+            texts = [_strip_spaces(_cell_text(row, i)) for i in range(len(row))]
+            is_head = texts[:3] == ["実装日", "種別", "名称"]
+            date = _first_date(_cell_text(row, 0))
+            if not started:
+                if not is_head:
+                    if not columns:
+                        continue
+                    if not date:  # 2段目の見出し（rowspan がない場合）
+                        is_head = True
+                started, in_header = not is_head, is_head
+            if in_header and is_head:
+                for i, text in enumerate(texts):
+                    name = names.get(_title(text))
+                    # 下の段（アイドル名）を、上の段（colspan のユニット名）より優先する
+                    if name and (name not in units or columns.get(i) is None):
+                        columns[i] = name
+                columns.setdefault(-1, None)  # 見出しを見つけた印
+                continue
+            kind = kinds.get(_strip_spaces(_cell_text(row, 1)))
+            name = _title(_cell_text(row, 2))
+            if not date or not kind or not name or "【復刻】" in name:
+                continue
+            if kind == "プロデュースシナリオ":
+                name = _main_story_name(name)
+            marked = [n for i, n in sorted(columns.items()) if i >= 0 and
+                      _strip_spaces(_cell_text(row, i)) not in _EMPTY_MARKS]
+            out.append({"date": date, "kind": kind, "name": name, "tags": _collapse_units(marked, units)})
+    return out
+
+
 def fetch_wiki():
-    """{support_reflect, produce_reflect, cards, pickups} を返す。"""
+    """{support_reflect, produce_reflect, cards, pickups, events, commu_order} を返す。
+
+    events と commu_order は取得や解析に失敗しても例外にせず、警告を出して空リストにする。
+    """
     def page(name):
         return http_get(WIKI_BASE + quote(name))
 
@@ -252,6 +444,18 @@ def fetch_wiki():
         raise RuntimeError(f"wiki のカードが少なすぎます（P={counts['P']}, S={counts['S']}）。"
                            "ページ構造の変更か障害の可能性があります。")
     out["pickups"] = parse_wiki_gasha_html(page("ガシャ"))
+
+    for key, name, parse in (("events", EVENT_PAGE, parse_wiki_events_html),
+                             ("commu_order", COMMU_ORDER_PAGE, parse_wiki_commu_order_html)):
+        try:
+            out[key] = parse(page(name))
+        except Exception as e:
+            print(f"警告: wiki の「{name}」を取得できません: {e}", file=sys.stderr)
+            out[key] = []
+            continue
+        if not out[key]:
+            print(f"警告: wiki の「{name}」から1件も読めません。ページ構造が変わった可能性があります。",
+                  file=sys.stderr)
     return out
 
 

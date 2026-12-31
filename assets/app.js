@@ -377,35 +377,11 @@ function render() {
 
 /* ===== 詳細モーダル ==================================================== */
 
-const dayOf = (r) => Date.parse(r.date) / 86400000;
-// ユニットのタグはメンバー全員に広げて、個人のコミュとユニットのコミュを結びつける
-const peopleOf = (r) => new Set(r.tags.flatMap((t) => UNITS[t] || [t]));
-
-// 前後7日以内で登場アイドルが重なるもの。足りなければ同日実装のもので埋める。最大6件
-function relatedTo(r) {
-  if (!r.date) return [];
-  const day = dayOf(r), people = peopleOf(r);
-  return rows.filter((x) => x !== r && x.date)
-    .map((x) => ({
-      x,
-      gap: Math.abs(dayOf(x) - day),
-      direct: x.tags.filter((t) => r.tags.includes(t)).length,
-      shared: [...peopleOf(x)].some((t) => people.has(t)),
-    }))
-    .filter((c) => (c.shared && c.gap <= 7) || c.gap === 0)
-    .sort((a, b) => b.shared - a.shared || a.gap - b.gap || b.direct - a.direct)
-    .slice(0, 6).map((c) => c.x);
-}
-
 function detailHtml(r) {
   const fact = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
   const eps = r.episodes.length
     ? `<h3>収録コミュ（全${r.episodes.length}話）</h3>${episodeList(r).html}`
     : '<h3>収録コミュ</h3><p class="note">各話タイトル未登録</p>';
-  const rel = relatedTo(r).map((x) =>
-    `<li><button type="button" class="rel" data-detail="${esc(x.id)}">${thumb(x)}<span class="rel-txt">` +
-    `<b>${esc(x.name)}</b><small>${esc(x.tags.join("・"))}</small>` +
-    `<small>${esc(x.date.replace(/-/g, "/"))}・${esc(x.kind)}${x.rarity ? `・${esc(x.rarity)}` : ""}</small></span></button></li>`).join("");
   return `<div class="dlg-head"><h2 id="detailTitle" tabindex="-1">【${esc(r.name)}】</h2>` +
     '<button type="button" class="chip" data-dlg-close>閉じる</button></div>' +
     `<div class="dt-top">${thumb(r, " big")}<dl class="facts">` +
@@ -415,8 +391,7 @@ function detailHtml(r) {
     fact("必読度", r.must ? mustBadge(r) : "—") +
     fact("区分", r.coll.length ? r.coll.map((c) => `<span class="coll">${esc(c)}</span>`).join(" ") : "—") +
     fact("登場", `<span class="tgs">${tagButtons(r)}</span>`) +
-    `</dl></div>${eps}<h3>関連コミュ</h3>` +
-    (rel ? `<ul class="rels">${rel}</ul>` : '<p class="note">前後7日以内の関連コミュはありません</p>');
+    `</dl></div>${eps}`;
 }
 
 function openDetail(id) {
@@ -564,13 +539,13 @@ $("list").addEventListener("click", (e) => {
 });
 
 $("detailModal").addEventListener("click", (e) => {
-  const tag = e.target.closest("[data-tag]"), d = e.target.closest("[data-detail]");
+  const tag = e.target.closest("[data-tag]");
   if (tag) {
     // 絞り込みに追加する（選択済みでも外さない）
     $("detailModal").close();
     update(() => { if (!st.charas.includes(tag.dataset.tag)) st.charas.push(tag.dataset.tag); });
     requestAnimationFrame(() => scrollBelowRail($("list")));
-  } else if (d) openDetail(d.dataset.detail);
+  }
 });
 
 // モーダル共通：閉じるボタンと背景クリックで閉じる（Esc はブラウザ標準）

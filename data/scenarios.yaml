@@ -1,3 +1,17 @@
+- id: ev:アルストロメリア:2026-12-08:寒空ぽかぽか散歩旅
+  kind: イベントシナリオ
+  name: 寒空ぽかぽか散歩旅
+  date: '2026-12-08'
+  tags:
+  - アルストロメリア
+  image_url: https://imassc.gamedbs.jp/chara/show/15/1469
+- id: sc:アンティーカ:2026-11-27:A.X.E.8.
+  kind: プロデュースシナリオ
+  name: A.X.E.8.
+  date: '2026-11-27'
+  tags:
+  - アンティーカ
+  image_url: https://imassc.gamedbs.jp/chara/show/5/1460
 - id: ev:七草にちか:2026-10-30:果てにふれるのなら
   kind: イベントシナリオ
   name: 果てにふれるのなら

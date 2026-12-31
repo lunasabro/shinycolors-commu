@@ -270,13 +270,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .facts dt { font-weight: 700; color: var(--muted); }
 .facts dd { margin: 0; min-width: 0; }
 
-.rels { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 8px; }
-.rel { width: 100%; height: 100%; display: flex; gap: 12px; align-items: center; padding: 8px 10px; font: inherit; color: inherit; text-align: left; background: var(--panel); border: 2px solid var(--frame); border-radius: 6px; cursor: pointer; }
-.rel:hover { border-color: var(--pink); }
-.rel .th { width: 96px; flex: none; }
-.rel-txt { display: grid; min-width: 0; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
-.rel-txt small { color: var(--muted); }
-
 /* 統計の棒グラフ */
 .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 .bars li { display: grid; grid-template-columns: minmax(5em, 11em) 1fr 8em; gap: 10px; align-items: center; }
@@ -326,7 +319,6 @@ footer .contact { display: block; margin-top: 6px; }
   .pal { width: 26px; height: 28px; }
   .dlg-body { padding: 0 12px 14px; }
   .bars li { grid-template-columns: 6.5em 1fr 6.5em; gap: 6px; font-size: 12px; }
-  .rels { grid-template-columns: minmax(0, 1fr); }
   .wrap { padding-inline: 10px; }
   .rail { position: static; }   /* 絞り込み欄が画面を覆わないように固定しない */
   .chip { font-size: 12px; padding: 4px 9px; }

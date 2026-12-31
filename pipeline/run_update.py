@@ -1,4 +1,4 @@
-"""取得 → カタログ同期 → スプライト生成 → data.json 再生成 → 検証 をまとめて行う。
+"""取得 → カタログ同期 → シナリオ同期 → スプライト生成 → data.json 再生成 → 検証 をまとめて行う。
 
 使い方:
   python -m pipeline.run_update                                  # 通常の更新
@@ -9,6 +9,9 @@
 
 検証エラーや途中の失敗があれば終了コード 1（レポートはその場合も書き出す）。
 失敗しても、そこまでに書いたファイルは戻さない。
+
+シナリオ同期（sync_scenarios）の追加対象は、登録済みの最新日付の60日前以降（--window-days の影響は受けない）。
+--offline では実行しない。
 
 --dry-run はリポジトリを一時フォルダに写して同じ手順を実行するので、検証の対象は更新後の内容になる。
 情報の取得（--from-cache なしの場合）は行うが、画像はダウンロードしない。
@@ -25,8 +28,9 @@ from .build_site_data import build_site_data
 from .build_sprites import build_sprites
 from .fetch_episodes import _non_negative, fetch_episodes
 from .fetch_sources import fetch_all, load_cache
-from .models import ROOT, atomic_write_text, dump_json, load_json, load_master
+from .models import ROOT, atomic_write_text, dump_json, load_json, load_master, load_yaml
 from .sync_catalog import _window, sync_catalog
+from .sync_scenarios import sync_scenarios
 from .validate import check_row_drop, validate_all
 
 MAX_ITEMS = 100  # レポートの1項目に載せる件数（PR 本文の長さ制限対策）
@@ -90,6 +94,10 @@ def _update(root, a, result):
         failed = result["sync"]["detail_failed"]
         if failed:
             result["warnings"].append(f"カード詳細を読めず追加できなかったカードがあります（{len(failed)}件）")
+        # シナリオ同期。--dry-run の root は一時フォルダなので、そこには書いて後の生成と検証に反映する
+        _, result["scenarios"] = sync_scenarios(
+            wiki, load_yaml(data_dir / "cards.yaml", []), sources["brilliant"],
+            load_json(registry_path, {}).get("images"), root=root)
 
     # 3. スプライト生成
     if plan and any(plan.values()):
@@ -142,7 +150,7 @@ def _update(root, a, result):
 
 def run(a):
     """更新と検証を行い、結果の dict を返す。"""
-    result = dict(dry_run=a.dry_run, sync=None, sprites=None, sprites_skipped=0, episodes=None, rows=None,
+    result = dict(dry_run=a.dry_run, sync=None, scenarios=None, sprites=None, sprites_skipped=0, episodes=None, rows=None,
                   data_changed=None, errors=[], warnings=[])
     root = Path(a.root).resolve()
     with tempfile.TemporaryDirectory(prefix="run_update_") as tmp:
@@ -209,6 +217,15 @@ def render_markdown(result):
         lines += _section("区分変更", sync["coll_changed"])
         lines += _section("新規イベント候補", sync["new_events"])
         lines += _section("未反映ピックアップ", sync["unlisted_pickups"])
+
+    scenarios = result["scenarios"]
+    lines += ["## シナリオ同期", ""]
+    if scenarios is None:
+        lines += ["シナリオ同期は実行していません。", ""]
+    else:
+        lines += _section("追加イベントシナリオ", scenarios["added_events"], 3)
+        lines += _section("追加プロデュースシナリオ", scenarios["added_scenarios"], 3)
+        lines += [f"画像の補完: {scenarios['images_filled']}件", ""]
 
     lines += ["## スプライト生成結果", ""]
     sprites = result["sprites"]
@@ -288,6 +305,12 @@ def main(argv=None):
     if result["sync"] is not None:
         print(f"追加 {len(result['sync']['added'])}件 / 削除 {len(result['sync']['removed_no_commu'])}件 / "
               f"区分変更 {len(result['sync']['coll_changed'])}件")
+    scenarios = result["scenarios"]
+    if scenarios is not None:
+        print(f"シナリオ: イベント追加 {len(scenarios['added_events'])}件 / "
+              f"プロデュース追加 {len(scenarios['added_scenarios'])}件 / 画像補完 {scenarios['images_filled']}件")
+        for item in scenarios["added_events"] + scenarios["added_scenarios"]:
+            print(f"  {item}")
     print(f"エラー {len(result['errors'])}件 / 警告 {len(result['warnings'])}件"
           + ("（dry-run: リポジトリは書き換えていません）" if a.dry_run else ""))
     return 1 if result["errors"] else 0
